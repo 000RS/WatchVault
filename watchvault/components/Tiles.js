@@ -26,6 +26,7 @@ const ADD_OPTIONS = [
   { status: 'watching', label: 'Watching now' },
   { status: 'plan', label: 'Plan to watch' },
   { status: 'dropped', label: 'Dropped it', hint: 'stopped, not going back' },
+  { status: 'clips', label: 'Seen clips', hint: 'reels, TikTok' },
 ];
 
 /** Add buttons in the words of the kind: "Read it", "Been there", "Want to play". */
@@ -283,7 +284,7 @@ export function EntryTile({ entry, selecting = false, selected = false, onToggle
               ? entry.media_type === 'movie'
                 ? 'Watched'
                 : progressLabel(entry)
-              : entry.status === 'plan'
+              : entry.status === 'plan' || entry.status === 'clips'
                 ? statusLabel(entry)
                 : `${statusLabel(entry)}, ${progressLabel(entry).toLowerCase()}`}
         </span>
