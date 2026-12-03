@@ -1231,3 +1231,21 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .export-go .fg { color: var(--fg); }
 @media (max-width: 640px) { .export-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .export-go .btn { flex: 1 1 100%; } }
 .auth.single { grid-template-columns: minmax(0, 1fr); place-items: center; }
+.tile-year { color: var(--muted); font-weight: 400; font-size: .85em; white-space: nowrap; }
+/* Quick find (Ctrl K) */
+.side-search { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 10px; padding: 9px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: .9rem; }
+.side-search:hover { border-color: var(--line-strong); color: var(--fg); }
+.side-search span { flex: 1; text-align: left; }
+.side-search kbd, .qj-kbd { font: inherit; font-size: .7rem; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+.qj-backdrop { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / .45); display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; }
+.qj { width: min(620px, 100%); padding: 0; overflow: hidden; display: grid; max-height: 72vh; grid-template-rows: auto 1fr auto; }
+.qj-input-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.qj-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1.05rem; }
+.qj-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
+.qj-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font: inherit; }
+.qj-item.on { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.qj-item .poster-sm { width: 34px; flex: none; }
+.qj-text { display: grid; gap: 1px; min-width: 0; }
+.qj-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qj-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .qj-foot { display: none; } }

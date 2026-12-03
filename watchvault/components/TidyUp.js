@@ -2,14 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { useEntries, updateMany } from '@/lib/store';
-import { STATUS_LABEL, suggestStatus } from '@/lib/categories';
+import { STATUS_LABEL } from '@/lib/categories';
 import { toast } from '@/lib/toast';
 
 const DISMISS = 'wv:tidy-dismissed';
 
 /**
- * Offers to re-sort old "Dropped" titles into Tried / Stopped, and to move
- * cartoons out of Movies and Series onto the Animation shelf.
+ * Offers to move cartoons out of Movies and Series onto the Animation shelf.
  */
 export default function TidyUp({ always = false }) {
   const { entries } = useEntries();
@@ -26,8 +25,6 @@ export default function TidyUp({ always = false }) {
     const status = new Map();
     const animation = [];
     for (const e of entries || []) {
-      const s = suggestStatus(e);
-      if (s) status.set(s, [...(status.get(s) || []), e.id]);
       if ((e.category === 'movies' || e.category === 'series') && (e.genres || []).includes('Animation') && e.original_language !== 'ja') animation.push(e.id);
     }
     return { status, animation };
@@ -57,7 +54,7 @@ export default function TidyUp({ always = false }) {
       <div className="stack-sm">
         <h2 className="h-sub">Sort {total} titles into the new groups</h2>
         <p className="muted">
-          Moves {parts.join(', ')}. Tried means a few episodes, Stopped means a season or more. You can change any title afterwards.
+          Moves {parts.join(', ')}. You can change any title afterwards.
         </p>
       </div>
       <div className="row">

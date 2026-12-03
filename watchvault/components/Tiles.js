@@ -25,10 +25,7 @@ const ADD_OPTIONS = [
   { status: 'watching', label: 'Watched half', pct: 50, movieOnly: true },
   { status: 'watching', label: 'Watching now' },
   { status: 'plan', label: 'Plan to watch' },
-  { status: 'tried', label: 'Tried it', hint: 'a few episodes', showOnly: true },
-  { status: 'stopped', label: 'Stopped', hint: 'after a while', showOnly: true },
-  { status: 'dropped', label: "Didn't like it" },
-  { status: 'clips', label: 'Seen clips', hint: 'reels, TikTok' },
+  { status: 'dropped', label: 'Dropped it', hint: 'stopped, not going back' },
 ];
 
 /** Add buttons in the words of the kind: "Read it", "Been there", "Want to play". */
@@ -52,7 +49,7 @@ export function AddOptions({ item, onAdded }) {
     setBusy(true);
     try {
       const today = new Date().toISOString().slice(0, 10);
-      await addTitle(item, o.status, o.pct != null ? { pct: o.pct } : o.status === 'tried' ? { episodes: 2 } : o.today ? { fields: { watched_from: today, watched_to: today } } : o.cinema ? { fields: { meta: { ...(item.meta || {}), cinema: true } } } : {});
+      await addTitle(item, o.status, o.pct != null ? { pct: o.pct } : o.today ? { fields: { watched_from: today, watched_to: today } } : o.cinema ? { fields: { meta: { ...(item.meta || {}), cinema: true } } } : {});
       toast(`${item.title}: ${o.pct === 50 ? 'half watched' : o.cinema ? 'seen in a cinema' : statusLabel(item, o.status).toLowerCase()}`);
       onAdded?.();
     } catch {
@@ -271,6 +268,12 @@ export function EntryTile({ entry, selecting = false, selected = false, onToggle
       <div className="tile-meta">
         <button className="tile-title as-text" onClick={() => (selecting ? onToggle?.(entry.id) : setOpen(true))}>
           {entry.title}
+          {isScreen(entry) && (entry.year || entry.origin_country) && (
+            <span className="tile-year">
+              {' '}
+              {[entry.year, flagOf(entry.origin_country)].filter(Boolean).join(' ')}
+            </span>
+          )}
         </button>
         <span className="tile-sub">
           <span className={`dot st-${entry.status}`} aria-hidden="true" />
@@ -280,7 +283,7 @@ export function EntryTile({ entry, selecting = false, selected = false, onToggle
               ? entry.media_type === 'movie'
                 ? 'Watched'
                 : progressLabel(entry)
-              : entry.status === 'plan' || entry.status === 'clips'
+              : entry.status === 'plan'
                 ? statusLabel(entry)
                 : `${statusLabel(entry)}, ${progressLabel(entry).toLowerCase()}`}
         </span>
@@ -290,6 +293,9 @@ export function EntryTile({ entry, selecting = false, selected = false, onToggle
     </div>
   );
 }
+
+/** "KR" → 🇰🇷 */
+export const flagOf = (cc) => (/^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
 
 /** DUB / PART DUB / SUB in the poster corner, for anime. */
 export function DubBadge({ dub }) {

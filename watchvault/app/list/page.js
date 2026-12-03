@@ -7,7 +7,7 @@ import { COUNTRIES } from '@/components/SearchResults';
 import { progressFor } from '@/lib/list';
 import ExportSheet from '@/components/ExportSheet';
 import { CATEGORIES, CATEGORY_LABEL, STATUSES, STATUS_LABEL, languageName, statusesFor } from '@/lib/categories';
-import { EntryTile } from '@/components/Tiles';
+import { DetailSheet, EntryTile } from '@/components/Tiles';
 import { Icon } from '@/components/Icons';
 import { toast } from '@/lib/toast';
 import LinkAnimeBanner from '@/components/LinkAnimeBanner';
@@ -38,12 +38,23 @@ const SMART = [
   { id: 'darkfantasy', label: 'Dark fantasy', test: (e) => has(e, /fantasy|supernatural/i) && has(e, /horror|thriller|dark|mystery|psychological/i) },
   { id: 'feelgood', label: 'Feel-good', test: (e) => has(e, /comedy|family|slice of life/i) && !has(e, /horror|crime|thriller/i) && e.status !== 'dropped' },
   { id: 'shortreads', label: 'Short reads', test: (e) => e.media_type === 'book' && e.status === 'plan' && e.total_episodes && e.total_episodes <= 250 },
-  { id: 'weekendgames', label: 'Weekend games', test: (e) => e.media_type === 'game' && ['plan', 'on_hold', 'watching'].includes(e.status) },
+  { id: 'weekendgames', label: 'Weekend games', test: (e) => e.media_type === 'game' && ['plan', 'watching'].includes(e.status) },
   { id: 'withfriends', label: 'Places to try with friends', test: (e) => e.media_type === 'place' && e.status === 'plan' },
-  { id: 'unfinished', label: 'Unfinished business', test: (e) => ['on_hold', 'stopped'].includes(e.status) },
+  { id: 'unfinished', label: 'Dropped halfway', test: (e) => e.status === 'dropped' && (e.episodes_watched || 0) >= 4 },
   { id: 'comfort', label: 'Comfort favourites', test: (e) => (e.rewatch_count || 0) > 0 || (e.favourite && e.status === 'completed') },
   { id: 'dream', label: 'Dream trips', test: (e) => e.media_type === 'travel' && e.status === 'plan' },
+  { id: 'samename', label: 'Same name, different title', test: (e, ctx) => ctx.dupes.has(e.id) },
 ];
+const nameKey = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u0080-\uffff]+/g, '');
+/** Entries whose names collide, so year and country can tell them apart (or show a real duplicate). */
+function sameNames(entries) {
+  const m = new Map();
+  for (const e of entries || []) {
+    const k = nameKey(e.title);
+    if (k) m.set(k, [...(m.get(k) || []), e.id]);
+  }
+  return new Set([...m.values()].filter((ids) => ids.length > 1).flat());
+}
 /** "How you watched" filter: cinema, dub, sub, original, or a short-drama app. */
 function watchTest(e, w) {
   const m = e.meta || {};
@@ -118,6 +129,8 @@ export default function ListPage() {
     const sorted = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
     return { genres: sorted(g), languages: sorted(l), countries: sorted(c), decades: [...d.entries()].sort((a, b) => b[0].localeCompare(a[0])), tags: sorted(t), watch: sorted(w) };
   }, [entries]);
+  const ctx = useMemo(() => ({ dupes: sameNames(entries) }), [entries]);
+  const [pick, setPick] = useState(null);
   const setFilter = (k) => (e) => setFx((x) => ({ ...x, [k]: e.target.value }));
   const activeFx = Object.values(fx).filter(Boolean).length;
 
@@ -135,7 +148,7 @@ export default function ListPage() {
         (!fx.minRating || (e.rating ?? 0) >= Number(fx.minRating)) &&
         (!fx.tag || (e.tags || []).includes(fx.tag)) &&
         (!fx.watch || watchTest(e, fx.watch)) &&
-        (!smart || SMART.find((x) => x.id === smart)?.test(e))
+        (!smart || SMART.find((x) => x.id === smart)?.test(e, ctx))
     );
     const by = {
       updated: (a, b) => new Date(b.updated_at) - new Date(a.updated_at),
@@ -230,7 +243,7 @@ export default function ListPage() {
     );
 
   const used = CATEGORIES.filter((c) => counts.byCat[c.id]);
-  const smartCounts = SMART.map((x) => ({ ...x, n: entries.filter(x.test).length })).filter((x) => x.n >= 2);
+  const smartCounts = SMART.map((x) => ({ ...x, n: entries.filter((e) => x.test(e, ctx)).length })).filter((x) => x.n >= 2);
   const sampleOf = (entries || []).find((e) => e.category === category);
   const shelfStatuses = category !== 'all' && sampleOf ? statusesFor(sampleOf) : STATUSES;
 
@@ -304,7 +317,20 @@ export default function ListPage() {
           <button className={`btn sm ${moreOpen ? 'primary' : ''}`} onClick={() => setMoreOpen(!moreOpen)}>
             Filters{activeFx ? ` (${activeFx})` : ''}
           </button>
+          {shown.some((e) => e.status === 'plan') && (
+            <button
+              className="btn sm"
+              title="A random pick from your Plan to watch, within the filters you've set"
+              onClick={() => {
+                const pool = shown.filter((e) => e.status === 'plan');
+                setPick(pool[Math.floor(Math.random() * pool.length)]);
+              }}
+            >
+              🎲 Pick for me
+            </button>
+          )}
         </div>
+        {pick && <DetailSheet entry={pick} open onClose={() => setPick(null)} />}
         {moreOpen && (
           <div className="toolbar">
             <select id="lf-genre" className="select" value={fx.genre} onChange={setFilter('genre')} aria-label="Genre">

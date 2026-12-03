@@ -5,7 +5,7 @@ import { CATEGORIES, CATEGORY_LABEL, STATUSES, STARTED } from './categories';
 const DRAMA_SHELVES = ['kdrama', 'turkish', 'indian', 'pakistani', 'cdrama', 'jdrama', 'thai'];
 const DEFAULT_EP_MIN = { anime: 24, tv: 45 };
 
-/** Anything you've actually started counts as "watched". Plan to watch and Seen clips don't. */
+/** Anything you've actually started counts as "watched". Plan to watch doesn't. */
 export function isWatched(e) {
   return STARTED.has(e.status);
 }
@@ -138,13 +138,11 @@ function personality({ watched, status, byCategory, countries, avgRating, ratedC
   }
 
   const traits = [];
-  const started = status.completed + status.watching + status.on_hold + status.dropped + (status.stopped || 0) + (status.tried || 0);
+  const started = (status.completed || 0) + (status.watching || 0) + (status.dropped || 0);
   const dropRate = started ? status.dropped / started : 0;
   if (started >= 8 && dropRate >= 0.2) traits.push({ label: 'Ruthless dropper', text: `You drop ${pct(dropRate)} of what you start. Life's too short for bad shows.` });
   if (started >= 10 && dropRate <= 0.05) traits.push({ label: 'The finisher', text: 'You almost never drop anything. Once you start, you see it through.' });
   if (status.plan >= Math.max(10, status.completed)) traits.push({ label: 'Watchlist hoarder', text: `${status.plan} titles waiting to be watched. The list grows faster than the free time.` });
-  if ((status.tried || 0) >= 8) traits.push({ label: 'Serial sampler', text: `${status.tried} shows tried for a few episodes. You know within minutes.` });
-  if ((status.clips || 0) >= 5) traits.push({ label: 'Reel scholar', text: `${status.clips} shows you know from clips alone.` });
   if (status.watching >= 6) traits.push({ label: 'The juggler', text: `${status.watching} things in progress at once. You know exactly where you left off in every one.` });
   if (ratedCount >= 5 && avgRating >= 8) traits.push({ label: 'Generous critic', text: `Average rating ${avgRating.toFixed(1)}/10. You find something to love in most things.` });
   if (ratedCount >= 5 && avgRating < 6.5) traits.push({ label: 'Hard to impress', text: `Average rating ${avgRating.toFixed(1)}/10. A 9 from you means something.` });
@@ -197,7 +195,7 @@ export function finishRates(entries) {
     const started = list.filter((e) => STARTED.has(e.status));
     if (!started.length) continue;
     const n = (st) => list.filter((e) => e.status === st).length;
-    const ended = started.filter((e) => e.status !== 'watching' && e.status !== 'on_hold').length;
+    const ended = started.filter((e) => e.status !== 'watching').length;
     rows.push({
       id: c.id,
       label: c.label,
@@ -205,11 +203,8 @@ export function finishRates(entries) {
       completed: n('completed'),
       rate: ended ? Math.round((n('completed') / ended) * 100) : null,
       watching: n('watching'),
-      on_hold: n('on_hold'),
-      stopped: n('stopped'),
-      tried: n('tried'),
       dropped: n('dropped'),
-      clips: n('clips'),
+      plan: n('plan'),
     });
   }
   return rows.sort((a, b) => b.started - a.started);

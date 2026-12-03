@@ -34,16 +34,17 @@ export const SCREEN_SHELVES = new Set(CATEGORIES.filter((c) => !c.kind).map((c) 
 
 /** Words for each kind, so a book is "read" and a café is "visited". */
 export const KINDS = {
-  screen: { noun: 'title', unit: 'episodes', verbs: { completed: 'Completed', watching: 'Watching', plan: 'Plan to watch', on_hold: 'On hold', stopped: 'Stopped', tried: 'Tried', dropped: 'Dropped', clips: 'Seen clips' } },
-  book: { noun: 'book', unit: 'pages', icon: '📖', verbs: { completed: 'Read', watching: 'Reading', plan: 'Want to read', on_hold: 'Paused', stopped: 'Stopped', dropped: "Didn't finish" } },
-  manga: { noun: 'series', unit: 'chapters', icon: '📚', verbs: { completed: 'Read', watching: 'Reading', plan: 'Want to read', on_hold: 'Paused', stopped: 'Caught up / stopped', tried: 'Tried', dropped: 'Dropped' } },
-  game: { noun: 'game', unit: 'hours', icon: '🎮', verbs: { completed: 'Finished', watching: 'Playing', plan: 'Want to play', on_hold: 'Paused', stopped: 'Stopped', tried: 'Tried', dropped: 'Dropped' } },
+  // Four statuses everywhere, in the words of each kind.
+  screen: { noun: 'title', unit: 'episodes', verbs: { completed: 'Completed', watching: 'Watching', plan: 'Plan to watch', dropped: 'Dropped' } },
+  book: { noun: 'book', unit: 'pages', icon: '📖', verbs: { completed: 'Read', watching: 'Reading', plan: 'Want to read', dropped: "Didn't finish" } },
+  manga: { noun: 'series', unit: 'chapters', icon: '📚', verbs: { completed: 'Read', watching: 'Reading', plan: 'Want to read', dropped: 'Dropped' } },
+  game: { noun: 'game', unit: 'hours', icon: '🎮', verbs: { completed: 'Finished', watching: 'Playing', plan: 'Want to play', dropped: 'Dropped' } },
   music: { noun: 'album or song', unit: null, icon: '🎵', verbs: { completed: 'Listened', watching: 'On repeat', plan: 'Want to listen', dropped: 'Not for me' } },
-  podcast: { noun: 'podcast', unit: 'episodes', icon: '🎙️', verbs: { completed: 'Finished', watching: 'Listening', plan: 'Want to listen', on_hold: 'Paused', tried: 'Tried', dropped: 'Dropped' } },
+  podcast: { noun: 'podcast', unit: 'episodes', icon: '🎙️', verbs: { completed: 'Finished', watching: 'Listening', plan: 'Want to listen', dropped: 'Dropped' } },
   place: { noun: 'place', unit: 'visits', icon: '📍', verbs: { completed: 'Been there', watching: 'Regular spot', plan: 'Want to go', dropped: 'Not for me' } },
   event: { noun: 'event', unit: null, icon: '🎟️', verbs: { completed: 'Went', watching: 'Going', plan: 'Interested', dropped: 'Missed it' } },
   travel: { noun: 'destination', unit: null, icon: '🧭', verbs: { completed: 'Been there', watching: 'Planning', plan: 'Dream trip', dropped: 'Not for me' } },
-  custom: { noun: 'thing', unit: null, icon: '✦', verbs: { completed: 'Done', watching: 'In progress', plan: 'Want to', on_hold: 'Paused', dropped: 'Abandoned' } },
+  custom: { noun: 'thing', unit: null, icon: '✦', verbs: { completed: 'Done', watching: 'In progress', plan: 'Want to', dropped: 'Abandoned' } },
 };
 const KIND_OF_TYPE = { movie: 'screen', tv: 'screen', anime: 'screen', book: 'book', manga: 'manga', game: 'game', music: 'music', podcast: 'podcast', place: 'place', event: 'event', travel: 'travel', custom: 'custom' };
 export const kindOf = (e) => KIND_OF_TYPE[e?.media_type || e?.mediaType] || 'screen';
@@ -55,10 +56,11 @@ export const statusesFor = (e) => {
   const v = kindInfo(e).verbs;
   return Object.keys(v).map((id) => ({ id, label: v[id], hint: kindOf(e) === 'screen' ? STATUS_HINTS[id] : null }));
 };
-const STATUS_HINTS = {
-  completed: 'Watched to the end', watching: 'Watching it now', plan: 'On your watchlist', on_hold: 'Paused, you mean to come back',
-  stopped: 'Watched a good part, then stopped', tried: 'Watched a few episodes to see', dropped: "Gave it a chance, didn't like it", clips: 'Know it from reels, TikTok or YouTube',
-};
+const STATUS_HINTS = { completed: 'Watched to the end', watching: 'Watching it now, or paused for a bit', plan: 'Saved for later', dropped: 'Stopped and not going back' };
+
+/** Older versions had more statuses; they fold into the four. */
+export const LEGACY_STATUS = { on_hold: 'watching', stopped: 'dropped', tried: 'dropped', clips: 'plan' };
+export const normalizeStatus = (s) => LEGACY_STATUS[s] || s;
 /** "4 movies, 2 K-Dramas": shelf names as they read mid-sentence. */
 const COUNT_WORDS = {
   movies: ['movie', 'movies'], series: ['series', 'series'], anime: ['anime', 'anime'], animation: ['animated title', 'animated titles'], other: ['other title', 'other titles'],
@@ -96,17 +98,13 @@ export const CATEGORY_SHORT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.
 export const STATUSES = [
   { id: 'completed', label: 'Completed', hint: 'Watched to the end' },
   { id: 'watching', label: 'Watching', hint: 'Watching it now' },
-  { id: 'plan', label: 'Plan to watch', hint: 'On your watchlist' },
-  { id: 'on_hold', label: 'On hold', hint: 'Paused, you mean to come back' },
-  { id: 'stopped', label: 'Stopped', hint: 'Watched a good part, then stopped' },
-  { id: 'tried', label: 'Tried', hint: 'Watched a few episodes to see' },
-  { id: 'dropped', label: 'Dropped', hint: "Gave it a chance, didn't like it" },
-  { id: 'clips', label: 'Seen clips', hint: 'Know it from reels, TikTok or YouTube' },
+  { id: 'plan', label: 'Plan to watch', hint: 'Saved for later' },
+  { id: 'dropped', label: 'Dropped', hint: 'Stopped and not going back' },
 ];
 /** Statuses that mean you actually started watching. */
-export const STARTED = new Set(['completed', 'watching', 'on_hold', 'stopped', 'tried', 'dropped']);
-/** Statuses that are an ending other than finishing. */
-export const UNFINISHED = new Set(['on_hold', 'stopped', 'tried', 'dropped']);
+export const STARTED = new Set(['completed', 'watching', 'dropped']);
+/** An ending other than finishing. */
+export const UNFINISHED = new Set(['dropped']);
 export const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
 
 // TMDB genre ids are fixed, so a static map saves a request.
@@ -239,18 +237,3 @@ export function completionPct(e) {
 
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 
-/**
- * A better status for a title you marked dropped, from how far you got:
- * a few episodes is a try-out, a full season or more is a stop, anything between stays dropped.
- */
-export function suggestStatus(e) {
-  if (!isScreen(e)) return null;
-  if (e.status !== 'dropped' && e.status !== 'on_hold') return null;
-  if (e.media_type === 'movie') return null;
-  const eps = e.episodes_watched || 0;
-  if (eps <= 4) return e.status === 'dropped' ? 'tried' : null;
-  const done = seasonsFinished(e) || 0;
-  if (done >= 1 && e.status === 'dropped') return 'stopped';
-  if (!e.season_episode_counts?.length && eps >= 12 && e.status === 'dropped') return 'stopped';
-  return null;
-}

@@ -2,6 +2,16 @@
 
 A personal vault for everything you watch: movies, series, anime and dramas from every country, tracked down to the episode. Share it with friends like a profile.
 
+## What's new in 5.2
+
+Simpler, with less to wade through. No database changes needed.
+
+- **Four statuses**: Completed, Watching, Plan to watch, Dropped (in each shelf's own words: Read, Playing, Want to go…). Old statuses move over by themselves the first time you open the app: On hold → Watching, Stopped and Tried → Dropped, Seen clips → Plan to watch.
+- **Exports show year and country** in every format (Excel, CSV, Word, PDF), so two titles with the same name are easy to tell apart. My Vault tiles show them too (2019 🇰🇷), and a **Same name, different title** collection lists the clashes, which also catches real duplicates.
+- **Removed**: Discover (Blind discovery, Rabbit hole, Crossover), Screen trips and Memories. Explore, Swipe, Tonight and Taste cover the same ground, and the Diary already has your dated memories. History left the menu (it's still linked from Home). Old links redirect.
+- **New: Quick find.** Ctrl K (⌘ K on Mac) or "/" from any page jumps to a title in your vault, a page, or a search of everything.
+- **New: Pick for me.** A 🎲 button in My Vault picks something at random from your Plan to watch, within whatever filters you've set.
+
 ## What's new in 5.1
 
 No database changes: everything new is stored in the `meta` column added by `upgrade_v5.sql`.

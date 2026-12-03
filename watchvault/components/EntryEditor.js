@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AUDIO, CATEGORIES, DUB_LANGS, SHORT_APPS, STATUS_LABEL, episodesUpTo, isScreen, kindInfo, kindOf, seasonsFinished, statusesFor, suggestStatus } from '@/lib/categories';
+import { AUDIO, CATEGORIES, DUB_LANGS, SHORT_APPS, STATUS_LABEL, episodesUpTo, isScreen, kindInfo, kindOf, seasonsFinished, statusesFor } from '@/lib/categories';
 import { progressFor } from '@/lib/list';
 import { removeEntries, updateEntry } from '@/lib/store';
 import { fillDetails } from '@/lib/actions';
@@ -103,14 +103,6 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
           ))}
         </div>
         {screen && <p className="hint">{statuses.find((x) => x.id === entry.status)?.hint}</p>}
-        {suggestStatus(entry) && (
-          <p className="hint">
-            {suggestStatus(entry) === 'tried' ? 'Only a few episodes in.' : 'You got through a full season or more.'}{' '}
-            <button className="link as-text-link" onClick={() => setStatus(suggestStatus(entry))}>
-              Mark as {STATUS_LABEL[suggestStatus(entry)]}
-            </button>
-          </p>
-        )}
       </div>
 
       {isMovie && (
@@ -209,7 +201,7 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
         ♥ One of my favourites
       </label>
       {screen && <HowWatched entry={entry} save={save} />}
-      {screen && ['completed', 'watching', 'on_hold', 'stopped'].includes(entry.status) && <RewatchField entry={entry} />}
+      {screen && ['completed', 'watching', 'dropped'].includes(entry.status) && <RewatchField entry={entry} />}
       {entry.status !== 'plan' && <ReviewField entry={entry} />}
       <TagsField entry={entry} />
 

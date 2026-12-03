@@ -1,7 +1,7 @@
 // Reading and writing list entries in Supabase, plus helpers that build entry rows.
 
 import { getSupabase } from './supabase';
-import { episodesUpTo, spotFromEpisodes } from './categories';
+import { LEGACY_STATUS, episodesUpTo, normalizeStatus, spotFromEpisodes } from './categories';
 
 const CONFLICT = 'user_id,source,media_type,source_id';
 
@@ -62,6 +62,7 @@ export function hasV4() {
 }
 async function fitSchema(row) {
   const r = { ...row };
+  if (r.status) r.status = normalizeStatus(r.status);
   if (!(await hasV5())) for (const c of V5_COLUMNS) delete r[c];
   if (!(await hasV4())) for (const c of V4_COLUMNS) delete r[c];
   return r;
@@ -144,6 +145,14 @@ export async function fetchList() {
     if (error) throw new Error(error.message);
     rows.push(...data);
     if (data.length < 1000) break;
+  }
+  // Statuses from older versions (On hold, Stopped, Tried, Seen clips) fold into the four, once.
+  const legacy = rows.filter((r) => LEGACY_STATUS[r.status]);
+  if (legacy.length) {
+    const groups = new Map();
+    for (const r of legacy) groups.set(LEGACY_STATUS[r.status], [...(groups.get(LEGACY_STATUS[r.status]) || []), r.id]);
+    for (const [status, ids] of groups) for (let i = 0; i < ids.length; i += 200) sb.from('entries').update({ status }).in('id', ids.slice(i, i + 200)).then(() => {}, () => {});
+    for (const r of legacy) r.status = LEGACY_STATUS[r.status];
   }
   return rows;
 }
