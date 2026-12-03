@@ -193,7 +193,7 @@ export default function ExportSheet({ entries, current, open, onClose }) {
               </label>
             </div>
           )}
-          {(format === 'docx' || format === 'pdf') && <p className="hint">A page-width table: title, type, status, progress, rating, year and language.{format === 'pdf' ? ' Titles in non-Latin scripts print in their English or romanised form.' : ''}</p>}
+          {(format === 'docx' || format === 'pdf') && <p className="hint">A page-width table: title, year, country, language, type, status, progress and rating.{format === 'pdf' ? ' Titles in non-Latin scripts print in their English or romanised form.' : ''}</p>}
         </div>
 
         <label className="field">

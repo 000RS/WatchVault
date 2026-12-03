@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { getSupabase, supabaseUrl } from '@/lib/supabase';
 import { clearStore, initStore, useProfile, startAutoSync } from '@/lib/store';
 import { Icon } from './Icons';
+import QuickJump from './QuickJump';
 import Toaster from './Toaster';
 
 const AuthContext = createContext({ session: null, user: null });
@@ -52,18 +53,14 @@ const PRIMARY = [
 const SECONDARY = [
   { href: '/tonight', label: 'Tonight', icon: Icon.Moon, mobileOnly: true },
   { href: '/stats', label: 'Stats', icon: Icon.Chart, mobileOnly: true },
-  { href: '/discover', label: 'Discover', icon: Icon.Wand },
   { href: '/taste', label: 'Taste', icon: Icon.Dna },
   { href: '/together', label: 'Together', icon: Icon.Blend },
-  { href: '/trips', label: 'Screen trips', icon: Icon.Map },
-  { href: '/memories', label: 'Memories', icon: Icon.Gallery },
   { href: '/wrapped', label: 'Wrapped', icon: Icon.Spark },
   { href: '/diary', label: 'Diary', icon: Icon.Book },
   { href: '/calendar', label: 'Calendar', icon: Icon.Calendar },
   { href: '/lists', label: 'Lists', icon: Icon.Stack },
   { href: '/top', label: 'Top lists', icon: Icon.Trophy },
   { href: '/friends', label: 'Friends', icon: Icon.Users },
-  { href: '/activity', label: 'History', icon: Icon.Clock },
   { href: '/import', label: 'Import & export', icon: Icon.Upload },
   { href: '/settings', label: 'Settings', icon: Icon.Settings },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message },
@@ -176,6 +173,11 @@ function Frame({ children }) {
           <BrandMark />
           WatchVault
         </Link>
+        <button className="side-search" onClick={() => window.dispatchEvent(new Event('wv:quickjump'))}>
+          <Icon.Search width={16} height={16} />
+          <span>Quick find</span>
+          <kbd>Ctrl K</kbd>
+        </button>
         <nav className="side-nav">
           {PRIMARY.map((l) => (
             <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
@@ -205,6 +207,7 @@ function Frame({ children }) {
         </div>
       </main>
 
+      <QuickJump pages={[...PRIMARY.filter((l) => !l.mobileOnly), ...links.filter((l) => !l.desktopOnly && !PRIMARY.some((p) => p.href === l.href))]} />
       <nav className="tabbar" aria-label="Main">
         {PRIMARY.filter((l) => !l.desktopOnly).map((l) => (
           <Link key={l.href} href={l.href} className={`tab ${active(l.href) ? 'on' : ''}`}>

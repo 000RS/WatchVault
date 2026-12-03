@@ -64,6 +64,18 @@ export function describe(f, extra) {
   return s ? s[0].toUpperCase() + s.slice(1) : 'Everything';
 }
 
+let regionNames = null;
+/** "KR" → "South Korea". */
+export function countryName(cc) {
+  if (!cc) return '';
+  try {
+    regionNames ||= new Intl.DisplayNames(['en'], { type: 'region' });
+    return regionNames.of(String(cc).toUpperCase()) || cc;
+  } catch {
+    return cc;
+  }
+}
+
 const TYPE_WORD = { movie: 'Movie', series: 'Series', anime: 'Anime', shortdrama: 'Short drama' };
 /** One readable row per entry. `full` adds the longer columns. */
 export function exportRows(entries, { full = true, notes = false } = {}) {
@@ -78,12 +90,13 @@ export function exportRows(entries, { full = true, notes = false } = {}) {
       'My rating': e.rating != null ? Number(e.rating) : '',
       Favourite: e.favourite ? 'Yes' : '',
       Year: e.year || '',
+      // Year and country tell apart titles that share a name (two "Gentleman"s, a remake and the original).
+      Country: countryName(e.origin_country),
       Language: e.original_language ? languageName(e.original_language) : '',
     };
     if (full) {
       Object.assign(row, {
         'Original title': e.original_title && e.original_title !== e.title ? e.original_title : '',
-        Country: e.origin_country || '',
         Genres: (e.genres || []).join(', '),
         'Watched as': audioLabel(e) || '',
         Cinema: e.meta?.cinema ? 'Yes' : '',
@@ -144,8 +157,8 @@ export async function xlsxBlob(rows, title) {
 }
 
 // Word and PDF tables keep to the columns that fit on a page.
-const PAGE_COLS = ['#', 'Title', 'Type', 'Status', 'Progress', 'My rating', 'Year', 'Language'];
-const PAGE_WIDTHS = [4, 34, 10, 12, 18, 7, 6, 9]; // percent
+const PAGE_COLS = ['#', 'Title', 'Year', 'Country', 'Language', 'Type', 'Status', 'Progress', 'My rating'];
+const PAGE_WIDTHS = [4, 29, 6, 11, 9, 9, 10, 15, 7]; // percent
 
 export async function docxBlob(rows, title) {
   const d = await import('docx');

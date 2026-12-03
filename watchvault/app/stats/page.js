@@ -184,7 +184,7 @@ function Overview({ s, watched, entries, rates, yearS }) {
   const minutes = watched.reduce((a, e) => a + minutesOf(e), 0);
   const series = watched.filter((e) => e.media_type !== 'movie');
   const finishedRate = (() => {
-    const ended = entries.filter((e) => ['completed', 'dropped', 'stopped', 'tried'].includes(e.status));
+    const ended = entries.filter((e) => ['completed', 'dropped'].includes(e.status));
     return ended.length ? Math.round((ended.filter((e) => e.status === 'completed').length / ended.length) * 100) : null;
   })();
   const langs = new Set(watched.map((e) => e.original_language).filter(Boolean));
@@ -260,11 +260,9 @@ function Overview({ s, watched, entries, rates, yearS }) {
                 <th>Started</th>
                 <th>Completed</th>
                 <th>Finish rate</th>
-                <th>Stopped</th>
-                <th>Tried</th>
+                <th>Watching</th>
                 <th>Dropped</th>
-                <th>On hold</th>
-                <th>Seen clips</th>
+                <th>Plan to watch</th>
               </tr>
             </thead>
             <tbody>
@@ -285,11 +283,9 @@ function Overview({ s, watched, entries, rates, yearS }) {
                       </span>
                     )}
                   </td>
-                  <td className="num">{r.stopped || '–'}</td>
-                  <td className="num">{r.tried || '–'}</td>
+                  <td className="num">{r.watching || '–'}</td>
                   <td className="num">{r.dropped || '–'}</td>
-                  <td className="num">{r.on_hold || '–'}</td>
-                  <td className="num">{r.clips || '–'}</td>
+                  <td className="num">{r.plan || '–'}</td>
                 </tr>
               ))}
             </tbody>
@@ -301,7 +297,7 @@ function Overview({ s, watched, entries, rates, yearS }) {
 }
 
 function Badges({ s, watched, entries, yearS, langs, finishedRate, rewatches, minutes }) {
-  const ended = entries.filter((e) => ['completed', 'dropped', 'stopped', 'tried'].includes(e.status)).length;
+  const ended = entries.filter((e) => ['completed', 'dropped'].includes(e.status)).length;
   const reviews = entries.filter((e) => e.review).length;
   const anime = watched.filter((e) => e.category === 'anime').length;
   const list = [
