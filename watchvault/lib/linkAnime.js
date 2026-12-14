@@ -46,7 +46,7 @@ export function needsLinking(entries, kept = keptOnAnilist()) {
 }
 
 /** A match good enough to use without asking. */
-const isClear = ([first, second]) => Boolean(first && first.score >= AUTO && (!second || first.score - second.score >= 0.03 || first.item.title === second.item.title));
+const isClear = ([first, second]) => Boolean(first && first.score >= AUTO && (!second || first.score - second.score >= 0.03));
 
 /**
  * Right after an anime is added from AniList (Swipe, the season list, search, an import), move it onto
@@ -88,14 +88,24 @@ export async function tmdbCandidatesFor(e) {
       for (const r of (movie.results || []).slice(0, 4)) found.set(`movie:${r.id}`, normalizeTmdb(r, 'movie'));
     })
   );
-  const looksLikeMovie = /\b(movie|film|the movie)\b/i.test(e.title || '') || (e.total_episodes === 1 && !e.season_episode_counts);
-  const scored = [...found.values()].map((c) => {
+  const looksLikeMovie = /\b(movie|film|the movie|gekijouban)\b/i.test(e.title || '') || (e.total_episodes === 1 && !e.season_episode_counts);
+  // A series season is only ever matched to a series, and a film to a film: no Spy x Family films offered for the show.
+  const want = looksLikeMovie ? 'movie' : 'tv';
+  let pool = [...found.values()].filter((c) => c.mediaType === want);
+  if (!pool.length) pool = [...found.values()];
+  const scored = pool.map((c) => {
     let best = 0;
     for (const q of queries) best = Math.max(best, scoreCandidate(c, { q, kind: 'anime', extraNames: names }));
-    // Season entries carry the season's year, not the show's, so don't punish an earlier first year.
-    if (c.mediaType === (looksLikeMovie ? 'movie' : 'tv')) best += 0.03;
     if (c.category !== 'anime') best -= 0.12;
-    return { item: c, score: Math.max(0, Math.min(1, best)) };
+    // Same name, different show (Ranma ½ from 1989 and the 2024 remake): the show has to have started by
+    // the time this season aired, and the closest start wins. Later seasons keep their own year, so an
+    // earlier start is never punished, only one that comes after.
+    if (e.year && c.year) {
+      if (c.year > e.year + 1) best -= 0.25;
+      else best += Math.max(0, 0.08 - (e.year - c.year) * 0.004);
+    }
+    // Not capped at 1, so the year can still split two perfect name matches.
+    return { item: c, score: Math.max(0, best) };
   });
   return scored.sort((a, b) => b.score - a.score).slice(0, 4);
 }
@@ -143,8 +153,8 @@ export async function mergeInto(e, item) {
   if (hint && counts.length && (e.status === 'completed' || e.status === 'stopped')) {
     episodes = counts.slice(0, Math.min(hint, counts.length)).reduce((a, b) => a + b, 0);
   }
-  // Finished season 3 of a 5-season show: you're part-way through the show, not done with it.
-  const status = e.status === 'completed' && hint && hint < counts.length ? 'watching' : e.status;
+  // Finished season 3 of a 5-season show and stopped there: counts as Dropped on the full show.
+  const status = e.status === 'completed' && hint && hint < counts.length ? 'dropped' : e.status;
   const row = { ...snapshotFromTitle(t), category: 'anime', ...progressFor(t, { status, episodes: status === 'completed' ? null : episodes }) };
   await updateEntry(e.id, row, { delay: 0 });
   return 'linked';
