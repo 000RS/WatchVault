@@ -34,8 +34,8 @@ export const SCREEN_SHELVES = new Set(CATEGORIES.filter((c) => !c.kind).map((c) 
 
 /** Words for each kind, so a book is "read" and a café is "visited". */
 export const KINDS = {
-  // Four statuses everywhere, in the words of each kind.
-  screen: { noun: 'title', unit: 'episodes', verbs: { completed: 'Completed', watching: 'Watching', plan: 'Plan to watch', dropped: 'Dropped' } },
+  // Four statuses everywhere, in the words of each kind (plus Seen clips for films and shows).
+  screen: { noun: 'title', unit: 'episodes', verbs: { completed: 'Completed', watching: 'Watching', plan: 'Plan to watch', dropped: 'Dropped', clips: 'Seen clips' } },
   book: { noun: 'book', unit: 'pages', icon: '📖', verbs: { completed: 'Read', watching: 'Reading', plan: 'Want to read', dropped: "Didn't finish" } },
   manga: { noun: 'series', unit: 'chapters', icon: '📚', verbs: { completed: 'Read', watching: 'Reading', plan: 'Want to read', dropped: 'Dropped' } },
   game: { noun: 'game', unit: 'hours', icon: '🎮', verbs: { completed: 'Finished', watching: 'Playing', plan: 'Want to play', dropped: 'Dropped' } },
@@ -56,10 +56,10 @@ export const statusesFor = (e) => {
   const v = kindInfo(e).verbs;
   return Object.keys(v).map((id) => ({ id, label: v[id], hint: kindOf(e) === 'screen' ? STATUS_HINTS[id] : null }));
 };
-const STATUS_HINTS = { completed: 'Watched to the end', watching: 'Watching it now, or paused for a bit', plan: 'Saved for later', dropped: 'Stopped and not going back' };
+const STATUS_HINTS = { completed: 'Watched to the end', watching: 'Watching it now, or paused for a bit', plan: 'Saved for later', dropped: 'Stopped and not going back', clips: 'Know it from reels, TikTok or YouTube' };
 
 /** Older versions had more statuses; they fold into the four. */
-export const LEGACY_STATUS = { on_hold: 'watching', stopped: 'dropped', tried: 'dropped', clips: 'plan' };
+export const LEGACY_STATUS = { on_hold: 'watching', stopped: 'dropped', tried: 'dropped' };
 export const normalizeStatus = (s) => LEGACY_STATUS[s] || s;
 /** "4 movies, 2 K-Dramas": shelf names as they read mid-sentence. */
 const COUNT_WORDS = {
@@ -100,6 +100,7 @@ export const STATUSES = [
   { id: 'watching', label: 'Watching', hint: 'Watching it now' },
   { id: 'plan', label: 'Plan to watch', hint: 'Saved for later' },
   { id: 'dropped', label: 'Dropped', hint: 'Stopped and not going back' },
+  { id: 'clips', label: 'Seen clips', hint: 'Know it from reels, TikTok or YouTube' },
 ];
 /** Statuses that mean you actually started watching. */
 export const STARTED = new Set(['completed', 'watching', 'dropped']);

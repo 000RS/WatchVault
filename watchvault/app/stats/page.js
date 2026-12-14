@@ -263,6 +263,7 @@ function Overview({ s, watched, entries, rates, yearS }) {
                 <th>Watching</th>
                 <th>Dropped</th>
                 <th>Plan to watch</th>
+                <th>Seen clips</th>
               </tr>
             </thead>
             <tbody>
@@ -286,6 +287,7 @@ function Overview({ s, watched, entries, rates, yearS }) {
                   <td className="num">{r.watching || '–'}</td>
                   <td className="num">{r.dropped || '–'}</td>
                   <td className="num">{r.plan || '–'}</td>
+                  <td className="num">{r.clips || '–'}</td>
                 </tr>
               ))}
             </tbody>

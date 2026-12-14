@@ -205,6 +205,7 @@ export function finishRates(entries) {
       watching: n('watching'),
       dropped: n('dropped'),
       plan: n('plan'),
+      clips: n('clips'),
     });
   }
   return rows.sort((a, b) => b.started - a.started);
