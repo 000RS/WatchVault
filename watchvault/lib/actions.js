@@ -4,7 +4,7 @@
 
 import { getTitle } from './catalog';
 import { keyOfTitle, progressFor, snapshotFromTitle } from './list';
-import { findAnimeTwin, saveEntry, updateEntry } from './store';
+import { findAnimeTwin, removeEntries, saveEntries, saveEntry, updateEntry } from './store';
 import { getStoreEntries } from './store';
 import { toast } from './toast';
 import { STATUS_LABEL } from './categories';
@@ -118,4 +118,20 @@ export async function backfillCredits(entries, { onProgress, signal, concurrency
     })
   );
   return { done, failed, total: todo.length };
+}
+
+/** Remove titles, with Undo in the toast for a few seconds (puts them back exactly as they were). */
+export async function removeWithUndo(list, label) {
+  const rows = list.map(({ id, user_id, created_at, updated_at, ...rest }) => rest);
+  await removeEntries(list.map((e) => e.id));
+  toast(label || (list.length === 1 ? `Removed ${list[0].title}` : `Removed ${list.length} titles`), {
+    ms: 7000,
+    action: {
+      label: 'Undo',
+      run: () =>
+        saveEntries(rows)
+          .then(() => toast(list.length === 1 ? `${list[0].title} is back` : `${list.length} titles are back`))
+          .catch((e) => toast(e.message, { kind: 'error' })),
+    },
+  });
 }

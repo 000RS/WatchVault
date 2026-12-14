@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useEntries, updateMany, removeEntries, restoreScroll, viewMemory } from '@/lib/store';
+import { useEntries, restoreScroll, viewMemory } from '@/lib/store';
 import { COUNTRIES } from '@/components/SearchResults';
-import { progressFor } from '@/lib/list';
 import ExportSheet from '@/components/ExportSheet';
+import PeekBar from '@/components/PeekBar';
+import { BulkActions, BulkSheet, applyBulk } from '@/components/BulkEdit';
 import { CATEGORIES, CATEGORY_LABEL, STATUSES, STATUS_LABEL, languageName, statusesFor } from '@/lib/categories';
 import { DetailSheet, EntryTile } from '@/components/Tiles';
 import { Icon } from '@/components/Icons';
@@ -82,8 +83,8 @@ export default function ListPage() {
   const [moreOpen, setMoreOpen] = useState(Object.values(remembered.fx || {}).some(Boolean));
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   // Remember filters and scroll so coming back from a title lands you where you were.
   useEffect(() => {
@@ -186,26 +187,6 @@ export default function ListPage() {
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
-  }
-
-  async function bulk(patchOrFn, label) {
-    const ids = [...selected];
-    try {
-      if (typeof patchOrFn === 'function') {
-        // Status changes recompute progress per title (e.g. Completed fills every episode)
-        const groups = new Map();
-        for (const e of entries.filter((x) => selected.has(x.id))) {
-          const p = patchOrFn(e);
-          const k = JSON.stringify(p);
-          groups.set(k, [...(groups.get(k) || []), e.id]);
-        }
-        for (const [k, gids] of groups) await updateMany(gids, JSON.parse(k));
-      } else await updateMany(ids, patchOrFn);
-      toast(`${ids.length} ${ids.length === 1 ? 'title' : 'titles'} ${label}`);
-      setSelected(new Set());
-    } catch (e) {
-      toast(e.message, { kind: 'error' });
-    }
   }
 
   const screenLabel = [
@@ -426,72 +407,36 @@ export default function ListPage() {
       {selecting && (
         <div className="bulkbar" role="toolbar" aria-label="Change selected titles">
           <span className="num">{selected.size} selected</span>
-          <button className="btn sm" onClick={() => setSelected(new Set(shown.map((e) => e.id)))}>
-            All {shown.length}
+          <button className="btn sm ghost" onClick={() => setSelected(selected.size === shown.length ? new Set() : new Set(shown.map((e) => e.id)))}>
+            {selected.size === shown.length ? 'None' : `All ${shown.length}`}
           </button>
           {selected.size > 0 && (
             <>
-              <select
-                aria-label="Set status"
-                value=""
-                onChange={(ev) => {
-                  const st = ev.target.value;
-                  if (st) bulk((e) => (st === 'completed' ? progressFor(e, { status: st }) : { status: st }), `marked ${STATUSES.find((s) => s.id === st).label.toLowerCase()}`);
-                }}
-              >
-                <option value="">Set status</option>
-                {STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Move to shelf"
-                value=""
-                onChange={(ev) => ev.target.value && bulk({ category: ev.target.value }, 'moved')}
-              >
-                <option value="">Move to shelf</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+              <BulkActions count={selected.size} onAction={(a) => applyBulk(entries.filter((e) => selected.has(e.id)), a).then(() => setSelected(new Set()), (e) => toast(e.message, { kind: 'error' }))} />
+              <button className="btn sm" onClick={() => setBulkOpen(true)} title="Tick some, act on them, then the next few, or go one by one">
+                Edit in steps
+              </button>
               <button className="btn sm" onClick={() => setExporting(true)}>
                 Export
               </button>
-              <button
-                className="btn sm"
-                onClick={() => {
-                  const tag = window.prompt('Tag to add to the selected titles');
-                  const t = tag?.trim().toLowerCase();
-                  if (t) bulk((e) => ({ tags: [...new Set([...(e.tags || []), t])] }), `tagged “${t}”`);
-                }}
-              >
-                Add tag
-              </button>
-              <button
-                className="btn sm"
-                onClick={async () => {
-                  if (!confirmRemove) return setConfirmRemove(true);
-                  setConfirmRemove(false);
-                  const ids = [...selected];
-                  try {
-                    await removeEntries(ids);
-                    toast(`Removed ${ids.length} ${ids.length === 1 ? 'title' : 'titles'}`);
-                    setSelected(new Set());
-                  } catch (e) {
-                    toast(e.message, { kind: 'error' });
-                  }
-                }}
-              >
-                {confirmRemove ? `Remove ${selected.size}?` : 'Remove'}
-              </button>
             </>
           )}
+          <button className="btn sm primary" onClick={() => (setSelecting(false), setSelected(new Set()))}>
+            Done
+          </button>
         </div>
       )}
+      {bulkOpen && <BulkSheet open ids={[...selected]} onClose={() => setBulkOpen(false)} onDone={() => (setBulkOpen(false), setSelected(new Set()))} />}
+      <PeekBar title="My Vault">
+        <input className="input peek-input" placeholder="Find in your list" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find in your list" />
+        <button className={`btn sm ${selecting ? 'primary' : ''}`} onClick={() => (setSelecting(!selecting), setSelected(new Set()))}>
+          <Icon.Select width={16} height={16} />
+          {selecting ? 'Done' : 'Select'}
+        </button>
+        <button className="btn sm hide-phone" onClick={() => setExporting(true)}>
+          <Icon.Download width={16} height={16} /> Export
+        </button>
+      </PeekBar>
     </>
   );
 }

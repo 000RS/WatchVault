@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AUDIO, CATEGORIES, DUB_LANGS, SHORT_APPS, STATUS_LABEL, episodesUpTo, isScreen, kindInfo, kindOf, seasonsFinished, statusesFor } from '@/lib/categories';
 import { progressFor } from '@/lib/list';
-import { removeEntries, updateEntry } from '@/lib/store';
-import { fillDetails } from '@/lib/actions';
+import { updateEntry } from '@/lib/store';
+import { fillDetails, removeWithUndo } from '@/lib/actions';
 import { toast } from '@/lib/toast';
 import { Icon } from './Icons';
 import { EpisodeGuide, ReviewField, RewatchField, TagsField } from './EntryExtras';
@@ -94,7 +94,24 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
   return (
     <div className={`editor ${compact ? 'compact' : ''}`}>
       <div className="field-block">
-        <span className="field-label">Status</span>
+        <div className="field-label-row">
+          <span className="field-label">Status</span>
+          {confirm ? (
+            <span className="remove-confirm">
+              <span className="muted small">Remove it?</span>
+              <button className="btn danger sm" onClick={() => removeWithUndo([entry]).then(() => onRemoved?.(), (e) => toast(e.message, { kind: 'error' }))}>
+                Remove
+              </button>
+              <button className="btn ghost sm" onClick={() => setConfirm(false)}>
+                Keep
+              </button>
+            </span>
+          ) : (
+            <button className="btn ghost sm remove-btn" onClick={() => setConfirm(true)} aria-label={`Remove ${entry.title} from your vault`}>
+              <Icon.Trash width={15} height={15} /> Remove
+            </button>
+          )}
+        </div>
         <div className="seg" role="radiogroup" aria-label="Status">
           {statuses.map((s) => (
             <button key={s.id} role="radio" aria-checked={entry.status === s.id} className={`seg-btn st-${s.id} ${entry.status === s.id ? 'on' : ''}`} onClick={() => setStatus(s.id)}>
@@ -285,32 +302,6 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
       )}
 
       <div className="editor-foot">
-        {confirm ? (
-          <div className="row">
-            <span className="muted">Remove from your list?</span>
-            <button
-              className="btn danger sm"
-              onClick={async () => {
-                try {
-                  await removeEntries([entry.id]);
-                  toast(`Removed ${entry.title}`);
-                  onRemoved?.();
-                } catch (e) {
-                  toast(e.message, { kind: 'error' });
-                }
-              }}
-            >
-              Remove
-            </button>
-            <button className="btn ghost sm" onClick={() => setConfirm(false)}>
-              Keep
-            </button>
-          </div>
-        ) : (
-          <button className="btn ghost sm danger-text" onClick={() => setConfirm(true)}>
-            Remove from list
-          </button>
-        )}
         <span className="saved-note">Changes save automatically</span>
       </div>
     </div>

@@ -123,6 +123,36 @@ export const Icon = {
   Gallery: (p) => (
     <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m3 16 5-5 4 4 3-3 6 6" /><circle cx="15.5" cy="8.5" r="1.5" /></svg>
   ),
+  Trash: (p) => (
+    <svg {...base} {...p}><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6.5 7l1 13h9l1-13" /><path d="M10 11v6M14 11v6" /></svg>
+  ),
+  Mic: (p) => (
+    <svg {...base} {...p}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21" /></svg>
+  ),
+  Camera: (p) => (
+    <svg {...base} {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+  ),
+  Shuffle: (p) => (
+    <svg {...base} {...p}><path d="M3 7h4c5 0 5 10 10 10h4" /><path d="M3 17h4c2 0 3-1.5 4-3.5" /><path d="M13 9.5c1-2 2-2.5 4-2.5h4" /><path d="M18 4l3 3-3 3M18 14l3 3-3 3" /></svg>
+  ),
+  Doctor: (p) => (
+    <svg {...base} {...p}><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z" /><path d="M9 12h2l1-2 1.5 4 1-2H16" /></svg>
+  ),
+  Radar: (p) => (
+    <svg {...base} {...p}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="M12 12l6-6" /><circle cx="12" cy="12" r="1" /></svg>
+  ),
+  Fingerprint: (p) => (
+    <svg {...base} {...p}><path d="M6.5 18c1-2 1.5-4 1.5-7a4 4 0 0 1 8 0c0 1.5 0 3-.5 4.5" /><path d="M12 11c0 4-1 7-3 9" /><path d="M4 14c.5-1 .5-2 .5-3a7.5 7.5 0 0 1 15 0c0 2.5-.5 5-1.5 7" /></svg>
+  ),
+  Gem: (p) => (
+    <svg {...base} {...p}><path d="M6 4h12l3 5-9 11L3 9z" /><path d="M3 9h18M9 4l3 16 3-16" /></svg>
+  ),
+  Sliders: (p) => (
+    <svg {...base} {...p}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+  ),
+  Tv: (p) => (
+    <svg {...base} {...p}><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
+  ),
   Wand: (p) => (
     <svg {...base} {...p}><path d="m4 20 11-11M14 4v3M19 9h-3M17.5 5.5l-2 2M18 14v2M20 15h-4M8 4v2M9 5H7" /></svg>
   ),
