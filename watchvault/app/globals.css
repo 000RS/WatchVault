@@ -1326,3 +1326,14 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 /* v6: Release radar */
 .radar-tag { justify-self: start; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
 .radar-tag.sure { color: var(--completed, #7ccf9b); border-color: color-mix(in srgb, var(--completed, #7ccf9b) 50%, transparent); }
+/* v6: story fingerprint */
+.fingerprint { display: grid; gap: 6px; }
+.fp-row { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 12px; align-items: center; }
+.fp-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.fp-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
+.trope-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.trope-card { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); }
+/* v6: Perfect watch */
+.trope-chips .chip.never { border-color: color-mix(in srgb, #e5484d 60%, transparent); color: #f2a7aa; background: color-mix(in srgb, #e5484d 10%, transparent); text-decoration: line-through; text-decoration-thickness: 1px; }
+.perfect-item { display: grid; gap: 6px; align-content: start; }
+.perfect-why { color: var(--gold-hi); line-height: 1.35; }

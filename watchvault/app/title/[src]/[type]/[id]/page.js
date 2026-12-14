@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getTitleFull, similarTitles } from '@/lib/catalog';
 import { Credits, WhereToWatch } from '@/components/TitleExtras';
+import Fingerprint from '@/components/Fingerprint';
 import { AddOptions } from '@/components/Tiles';
 import AskPanel, { useAiEnabled } from '@/components/Ask';
 import { CATEGORY_LABEL } from '@/lib/categories';
@@ -123,6 +124,7 @@ export default function TitlePage() {
       <div className="title-body">
         <div className="stack">
           {view.overview && <p className="overview">{view.overview}</p>}
+          {['tmdb', 'anilist'].includes(src) && <Fingerprint item={{ source: src, media_type: type, source_id: id }} />}
           {view.genres?.length > 0 && <p className="muted">{view.genres.join(', ')}</p>}
           {src === 'tmdb' && (
             <div className="panel">

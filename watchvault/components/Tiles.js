@@ -17,6 +17,7 @@ import { toast } from '@/lib/toast';
 import { useEntries } from '@/lib/store';
 import { tilt } from './tilt';
 import { DUB_LABEL, useDub } from '@/lib/dubs';
+import Fingerprint from './Fingerprint';
 
 const ADD_OPTIONS = [
   { status: 'completed', label: 'Watched it', primary: true },
@@ -141,6 +142,7 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
       </div>
 
       <Overview text={t?.overview} loading={!full && !t?.overview} />
+      {screen && (t || entry) && <Fingerprint item={t || { source: entry.source, media_type: entry.media_type, source_id: entry.source_id }} />}
 
       {entry ? (
         <div className="panel" style={{ padding: 18 }}>

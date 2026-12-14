@@ -1,0 +1,255 @@
+'use client';
+
+// Story elements ("tropes") for any film, series or anime, from free sources:
+// TMDB keywords for films and series, AniList tags (with a 0-100 strength) for anime.
+// Everything is cached on the device, so each title is looked up once a month at most.
+
+import { anilist, normalizeAni, normalizeTmdb, tmdb, ANI_FIELDS } from './catalog';
+import { isScreen } from './categories';
+
+/** The vocabulary: what people actually say they like in a story. `m` = words matched in raw tags. */
+export const TROPES = [
+  { id: 'revenge', label: 'Revenge', m: ['revenge', 'vengeance', 'avenger'], ani: ['Revenge'] },
+  { id: 'underdog', label: 'Underdog rises', m: ['underdog', 'weak to strong', 'zero to hero', 'rags to riches'], ani: [] },
+  { id: 'slowburn', label: 'Slow-burn romance', m: ['slow burn', 'slow-burn'], ani: [] },
+  { id: 'enemies', label: 'Enemies to lovers', m: ['enemies to lovers', 'hate love'], ani: [] },
+  { id: 'lovetriangle', label: 'Love triangle', m: ['love triangle'], ani: ['Love Triangle'] },
+  { id: 'arranged', label: 'Arranged or fake marriage', m: ['arranged marriage', 'contract marriage', 'fake relationship', 'marriage of convenience'], ani: [] },
+  { id: 'forbidden', label: 'Forbidden love', m: ['forbidden love', 'star-crossed', 'secret love'], ani: [] },
+  { id: 'romcom', label: 'Romantic comedy', m: ['romantic comedy', 'rom-com'], ani: [] },
+  { id: 'twist', label: 'Plot twists', m: ['plot twist', 'twist ending', 'unreliable narrator'], ani: [] },
+  { id: 'mystery', label: 'Mystery and detectives', m: ['detective', 'investigation', 'whodunit', 'murder mystery', 'police'], ani: ['Detective'] },
+  { id: 'serialkiller', label: 'Serial killers', m: ['serial killer'], ani: [] },
+  { id: 'heist', label: 'Heists and cons', m: ['heist', 'con artist', 'robbery', 'bank robbery', 'swindle'], ani: ['Heist'] },
+  { id: 'crime', label: 'Gangsters and the mob', m: ['gangster', 'mafia', 'organized crime', 'yakuza', 'drug cartel', 'drug lord'], ani: ['Mafia', 'Yakuza'] },
+  { id: 'politics', label: 'Political intrigue', m: ['politics', 'political', 'conspiracy', 'corruption', 'power struggle', 'royal court'], ani: ['Politics'] },
+  { id: 'war', label: 'War and soldiers', m: ['war', 'military', 'soldier', 'battle'], ani: ['War', 'Military'] },
+  { id: 'historical', label: 'History and period', m: ['historical', 'period drama', 'ottoman', 'joseon', 'mughal', '19th century', 'medieval', 'ancient'], ani: ['Historical'] },
+  { id: 'samurai', label: 'Samurai and martial arts', m: ['samurai', 'martial arts', 'kung fu', 'swordsman', 'wuxia'], ani: ['Samurai', 'Martial Arts'] },
+  { id: 'antihero', label: 'Anti-heroes', m: ['anti hero', 'antihero', 'anti-hero', 'villain protagonist'], ani: ['Anti-Hero'] },
+  { id: 'femalelead', label: 'Strong female lead', m: ['female protagonist', 'strong female', 'woman director', 'female lead'], ani: ['Female Protagonist'] },
+  { id: 'foundfamily', label: 'Found family', m: ['found family', 'unlikely friendship', 'misfit'], ani: ['Found Family'] },
+  { id: 'friendship', label: 'Friendship', m: ['friendship', 'best friend', 'buddy'], ani: [] },
+  { id: 'family', label: 'Family drama', m: ['family drama', 'family relationships', 'father son relationship', 'mother daughter relationship', 'siblings', 'family life'], ani: ['Family Life'] },
+  { id: 'comingofage', label: 'Coming of age', m: ['coming of age', 'teenager', 'high school', 'school life'], ani: ['Coming of Age', 'School'] },
+  { id: 'workplace', label: 'Work and office life', m: ['workplace', 'office', 'job', 'workplace comedy', 'startup'], ani: ['Workplace'] },
+  { id: 'medical', label: 'Doctors and hospitals', m: ['doctor', 'hospital', 'medical', 'surgeon'], ani: [] },
+  { id: 'legal', label: 'Lawyers and courtrooms', m: ['lawyer', 'courtroom', 'legal drama', 'trial', 'prosecutor'], ani: [] },
+  { id: 'sports', label: 'Sports', m: ['sports', 'football', 'soccer', 'basketball', 'cricket', 'boxing', 'volleyball', 'baseball'], ani: [] },
+  { id: 'survival', label: 'Survival', m: ['survival', 'death game', 'battle royale', 'stranded'], ani: ['Survival', 'Death Game'] },
+  { id: 'dystopia', label: 'Dystopia and the end of the world', m: ['dystopia', 'dystopian', 'post-apocalyptic', 'apocalypse', 'zombie apocalypse'], ani: ['Dystopian', 'Post-Apocalyptic'] },
+  { id: 'timetravel', label: 'Time travel and loops', m: ['time travel', 'time loop', 'time manipulation', 'parallel world', 'alternate timeline'], ani: ['Time Loop', 'Time Manipulation'] },
+  { id: 'isekai', label: 'Another world and rebirth', m: ['isekai', 'reincarnation', 'transported to another world', 'second chance'], ani: ['Isekai', 'Reincarnation'] },
+  { id: 'powers', label: 'Powers and power-ups', m: ['superpower', 'super power', 'superhero', 'overpowered', 'power fantasy', 'level up'], ani: ['Super Power'] },
+  { id: 'magic', label: 'Magic and fantasy worlds', m: ['magic', 'wizard', 'witch', 'sword and sorcery', 'dragon', 'mythology'], ani: ['Magic'] },
+  { id: 'scifi', label: 'Space and future tech', m: ['space', 'artificial intelligence', 'robot', 'cyberpunk', 'alien', 'mecha', 'spaceship'], ani: ['Space', 'Cyberpunk', 'Artificial Intelligence', 'Mecha'] },
+  { id: 'supernatural', label: 'Ghosts and the supernatural', m: ['ghost', 'supernatural', 'demon', 'spirit', 'vampire', 'curse', 'possession'], ani: ['Vampire', 'Ghost'] },
+  { id: 'psych', label: 'Mind games', m: ['psychological', 'mind game', 'manipulation', 'mind control', 'gaslighting'], ani: [] },
+  { id: 'spy', label: 'Spies and double lives', m: ['spy', 'espionage', 'secret identity', 'double life', 'undercover', 'secret agent'], ani: [] },
+  { id: 'gambling', label: 'Gambling and high stakes', m: ['gambling', 'casino', 'poker'], ani: ['Gambling'] },
+  { id: 'tragedy', label: 'Tragedy and tearjerkers', m: ['tragedy', 'tragic', 'tearjerker', 'grief', 'terminal illness', 'death of loved one'], ani: ['Tragedy'] },
+  { id: 'cozy', label: 'Cosy and feel-good', m: ['feel-good', 'feel good', 'heartwarming', 'wholesome', 'iyashikei', 'slice of life'], ani: ['Iyashikei'] },
+  { id: 'darkcomedy', label: 'Dark comedy and satire', m: ['dark comedy', 'black comedy', 'satire', 'parody'], ani: ['Satire', 'Parody'] },
+  { id: 'smalltown', label: 'Small towns and villages', m: ['small town', 'village', 'rural', 'countryside'], ani: [] },
+  { id: 'truestory', label: 'True stories', m: ['based on true story', 'biography', 'biographical', 'true crime', 'based on real events'], ani: [] },
+  { id: 'music', label: 'Music and performers', m: ['musician', 'band', 'singer', 'idol', 'music'], ani: ['Idol'] },
+  { id: 'food', label: 'Food and cooking', m: ['cooking', 'chef', 'food', 'restaurant'], ani: ['Food'] },
+  { id: 'ensemble', label: 'Big ensemble casts', m: ['ensemble cast', 'multiple storylines'], ani: ['Ensemble Cast'] },
+];
+export const TROPE = Object.fromEntries(TROPES.map((t) => [t.id, t]));
+
+/** Raw tag names → { tropeId: strength 0..1 }. */
+export function toTropes(raw) {
+  const out = {};
+  for (const { name, rank } of raw) {
+    const n = String(name).toLowerCase();
+    for (const t of TROPES) {
+      if (t.m.some((w) => n === w || n.includes(w))) out[t.id] = Math.max(out[t.id] || 0, rank == null ? 0.7 : rank / 100);
+    }
+  }
+  return out;
+}
+
+/* ---------------- Cache ---------------- */
+
+const KEY = 'wv:tags';
+const MONTH = 30 * 864e5;
+let mem = null;
+const load = () => {
+  if (mem) return mem;
+  try {
+    mem = JSON.parse(localStorage.getItem(KEY) || '{}');
+  } catch {
+    mem = {};
+  }
+  return mem;
+};
+let saveTimer = null;
+const save = () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      // Keep the newest 2,500 titles
+      const entries = Object.entries(mem).sort((a, b) => b[1].at - a[1].at).slice(0, 2500);
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(entries)));
+    } catch {
+      /* full or blocked */
+    }
+  }, 400);
+};
+
+const keyOf = (x) => `${x.source}:${x.mediaType || x.media_type}:${x.sourceId || x.source_id}`;
+
+/** { tropes: {id: strength}, raw: [names], kw: [{id,name}] } for one title. */
+export async function tagsFor(x) {
+  const c = load();
+  const k = keyOf(x);
+  if (c[k] && Date.now() - c[k].at < MONTH) return c[k];
+  const source = x.source;
+  const media = x.mediaType || x.media_type;
+  const id = x.sourceId || x.source_id;
+  let raw = [];
+  let kw = [];
+  try {
+    if (source === 'tmdb' && (media === 'movie' || media === 'tv')) {
+      const d = await tmdb(`${media}/${id}/keywords`);
+      kw = (d.keywords || d.results || []).map((k) => ({ id: k.id, name: k.name }));
+      raw = kw.map((k) => ({ name: k.name }));
+    } else if (source === 'anilist') {
+      const d = await anilist(`query ($id: Int) { Media(id: $id) { tags { name rank isMediaSpoiler } genres } }`, { id: Number(id) });
+      raw = (d.Media?.tags || []).filter((t) => !t.isMediaSpoiler).map((t) => ({ name: t.name, rank: t.rank }));
+      raw.push(...(d.Media?.genres || []).map((g) => ({ name: g, rank: 60 })));
+    }
+  } catch {
+    return { tropes: {}, raw: [], kw: [] };
+  }
+  const v = { at: Date.now(), tropes: toTropes(raw), raw: raw.slice(0, 20).map((r) => r.name), kw: kw.slice(0, 30) };
+  c[k] = v;
+  save();
+  return v;
+}
+
+/** Tags for many titles, six at a time. */
+export async function tagsForMany(list, onProgress = () => {}) {
+  const out = new Map();
+  let i = 0;
+  let done = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(6, list.length) }, async () => {
+      while (i < list.length) {
+        const x = list[i++];
+        out.set(keyOf(x), await tagsFor(x));
+        onProgress(++done, list.length);
+      }
+    })
+  );
+  return out;
+}
+export const cachedTags = (x) => load()[keyOf(x)] || null;
+
+/* ---------------- Taste Engine 2.0 ---------------- */
+
+/** How much you liked a title, from what you did with it. */
+export function signal(e) {
+  if (e.status === 'dropped') return -1.5;
+  if (e.status === 'plan' || e.status === 'clips') return 0;
+  let s = e.rating != null ? (e.rating >= 8 ? 2 : e.rating >= 6 ? 0.6 : -1.5) : e.status === 'completed' ? 1 : 0.4;
+  if (e.favourite) s += 1;
+  if ((e.rewatch_count || 0) > 0) s += 0.5;
+  return s;
+}
+
+/** The titles worth learning from: rated, finished, dropped or favourite, newest first. */
+export const learnable = (entries) => entries.filter((e) => isScreen(e) && (e.source === 'tmdb' || e.source === 'anilist') && signal(e) !== 0).sort((a, b) => Math.abs(signal(b)) - Math.abs(signal(a)) || String(b.updated_at).localeCompare(String(a.updated_at)));
+
+/**
+ * Your story taste: [{ id, label, score, n, titles }] loved first, and the ones that put you off.
+ * score is centred on zero; n = how many of your titles carry it.
+ */
+export function storyTaste(entries, tagMap) {
+  const acc = {};
+  for (const e of entries) {
+    const t = tagMap.get(keyOf(e));
+    if (!t) continue;
+    const s = signal(e);
+    for (const [id, strength] of Object.entries(t.tropes)) {
+      const a = (acc[id] ||= { id, label: TROPE[id].label, sum: 0, n: 0, titles: [], kw: new Map() });
+      a.sum += s * strength;
+      a.n += 1;
+      if (s > 0) a.titles.push(e.title);
+      for (const k of t.kw || []) if (TROPE[id].m.some((w) => k.name.toLowerCase().includes(w))) a.kw.set(k.id, k.name);
+    }
+  }
+  const all = Object.values(acc)
+    .filter((a) => a.n >= 2)
+    .map((a) => ({ ...a, score: a.sum / Math.sqrt(a.n), titles: [...new Set(a.titles)].slice(0, 4), kw: [...a.kw.keys()] }));
+  return {
+    loved: all.filter((a) => a.score > 0.6).sort((a, b) => b.score - a.score),
+    avoid: all.filter((a) => a.score < -0.3).sort((a, b) => a.score - b.score),
+  };
+}
+
+/* ---------------- Finding titles by trope ---------------- */
+
+const KW = 'wv:kwids';
+/** TMDB keyword ids for a trope (looked up once, then cached). */
+export async function keywordIds(tropeId) {
+  let c = {};
+  try {
+    c = JSON.parse(localStorage.getItem(KW) || '{}');
+  } catch {
+    /* fresh */
+  }
+  if (c[tropeId]) return c[tropeId];
+  const t = TROPE[tropeId];
+  const ids = new Set();
+  for (const term of t.m.slice(0, 3)) {
+    const d = await tmdb('search/keyword', { query: term }).catch(() => ({ results: [] }));
+    const exact = (d.results || []).filter((r) => r.name.toLowerCase() === term);
+    for (const r of (exact.length ? exact : (d.results || []).slice(0, 1))) ids.add(r.id);
+  }
+  c[tropeId] = [...ids];
+  try {
+    localStorage.setItem(KW, JSON.stringify(c));
+  } catch {
+    /* ignore */
+  }
+  return c[tropeId];
+}
+
+/**
+ * Titles with these story elements. opts: { must: [tropeIds], never: [tropeIds], media: 'tv'|'movie'|'anime',
+ * language, ended, maxEpisodes, maxRuntime, minRating, fromYear, gems, page }.
+ */
+export async function findByTropes(opts) {
+  const { must = [], never = [], media = 'tv', page = 1 } = opts;
+  if (media === 'anime') {
+    const tagIn = must.flatMap((id) => TROPE[id]?.ani || []);
+    const tagNot = never.flatMap((id) => TROPE[id]?.ani || []);
+    const vars = { p: page, tin: tagIn.length ? tagIn : undefined, tnot: tagNot.length ? tagNot : undefined, st: opts.ended ? 'FINISHED' : undefined, eps: opts.maxEpisodes ? Number(opts.maxEpisodes) + 1 : undefined, sc: opts.minRating ? Math.round(Number(opts.minRating) * 10) : undefined, y: opts.fromYear ? Number(`${opts.fromYear}0000`) : undefined, pop: opts.gems ? 60000 : undefined };
+    const q = `query ($p: Int, $tin: [String], $tnot: [String], $st: MediaStatus, $eps: Int, $sc: Int, $y: FuzzyDateInt, $pop: Int) { Page(page: $p, perPage: 40) { media(type: ANIME, isAdult: false, tag_in: $tin, tag_not_in: $tnot, status: $st, episodes_lesser: $eps, averageScore_greater: $sc, startDate_greater: $y, popularity_lesser: $pop, sort: [SCORE_DESC, POPULARITY_DESC], format_in: [TV, ONA, MOVIE, TV_SHORT]) { ${ANI_FIELDS} tags { name rank isMediaSpoiler } } } }`;
+    const d = await anilist(q, vars);
+    return (d.Page?.media || []).map((m) => ({ ...normalizeAni(m), tropes: toTropes((m.tags || []).filter((t) => !t.isMediaSpoiler).map((t) => ({ name: t.name, rank: t.rank }))) })).filter((i) => i.poster);
+  }
+  const mustIds = (await Promise.all(must.map(keywordIds))).map((ids) => ids.join('|')).filter(Boolean);
+  const neverIds = (await Promise.all(never.map(keywordIds))).flat();
+  const date = media === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte';
+  const params = {
+    // Any of the must-haves (results are ranked by how many they match below)
+    with_keywords: mustIds.join('|'),
+    without_keywords: neverIds.join(','),
+    sort_by: opts.gems ? 'vote_average.desc' : 'vote_count.desc',
+    'vote_count.gte': opts.gems ? '40' : '80',
+    ...(opts.gems ? { 'vote_count.lte': '1500' } : {}),
+    ...(opts.minRating ? { 'vote_average.gte': String(opts.minRating) } : {}),
+    ...(opts.language ? { with_original_language: opts.language } : {}),
+    ...(opts.country ? { with_origin_country: opts.country } : {}),
+    ...(opts.fromYear ? { [date]: `${opts.fromYear}-01-01` } : {}),
+    ...(media === 'tv' && opts.ended ? { with_status: '3|4' } : {}),
+    ...(media === 'movie' && opts.maxRuntime ? { 'with_runtime.lte': String(opts.maxRuntime) } : {}),
+    ...(media === 'tv' ? { without_genres: '10767,10763,10764' } : {}),
+    page: String(page),
+  };
+  const d = await tmdb(`discover/${media}`, params);
+  return (d.results || []).map((r) => normalizeTmdb(r, media)).filter((i) => i.poster);
+}

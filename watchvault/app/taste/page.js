@@ -1,4 +1,5 @@
 'use client';
+import StoryTaste from '@/components/StoryTaste';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -122,6 +123,8 @@ export default function TastePage() {
       </section>
 
       <TastePassport entries={entries} profile={profile} />
+
+      <StoryTaste />
 
       <section className="panel stack" style={{ padding: 20 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
