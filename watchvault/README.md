@@ -2,6 +2,23 @@
 
 A personal vault for everything you watch: movies, series, anime and dramas from every country, tracked down to the episode. Share it with friends like a profile.
 
+## What's new in 6.0
+
+Run [`supabase/upgrade_v6.sql`](supabase/upgrade_v6.sql) once (Supabase → SQL Editor). It adds one settings column so your menu and saved searches follow you to every device; until then they're kept in your browser and everything still works.
+
+- **Add without searching** (new Add page): say or type what you watched ("finished season 2 of Dark, watched 3 episodes of One Piece, started Frieren"), check it, save. Show a screenshot and **What was that show?** finds it (anime matched to the exact episode by trace.moe; anything else, or a described plot, through the free AI guide). Paste or share a link from IMDb, TMDB, Letterboxd, MyAnimeList, AniList, Netflix or YouTube; on Android, Share → WatchVault; on a computer, a "Save to WatchVault" bookmark.
+- **Story fingerprints** on every film, series and anime: its strongest story elements (revenge, slow-burn romance, plot twists…) from TMDB keywords and AniList tags.
+- **Taste Engine 2.0** (Taste page): the story elements you love and the ones that put you off, learned from your ratings, drops and favourites, with picks across films, series and anime.
+- **Perfect watch**: must-haves, never-agains (tap twice), language, rating, year, length, finished shows only, English dub, hidden gems only. Results are ranked by fit, with the reasons shown. Save searches you like.
+- **Vault Doctor**: finds copies of the same title, impossible episode counts, Completed shows with episodes unticked, missing posters and details, anime still saved per season, and finished titles you never rated. Nothing changes until you press a button.
+- **My services**: which streaming services carry the most of your Plan to watch in your country, what each costs you per title (prices stay on your device), and which one to try next.
+- **Release radar** (was Calendar): new seasons out, seasons in production, shows ended or cancelled, and sequels coming, each marked Confirmed or Announced.
+- **Your menu**: pin the pages you use (the first three fill the phone's tab bar) and hide the rest, in Settings.
+- **Bulk editing**: Select on My Vault now has status, shelf, favourite, tag and remove (with Undo) in a bar that stays on screen, plus **Edit in steps**: tick a few and act on them, then the next few, then go one by one through the rest.
+- **Remove** sits next to Status in every title's editor, with Undo.
+- **A bar that follows you**: scroll back up on My Vault or Explore and search, Select and Shuffle slide in at the top.
+- **Explore deals new rows every visit**: Fresh this week, Surging back, New on your services, Airing now, Popular on streaming here, and rows for every shelf you watch (K-dramas, Indian, Pakistani, Turkish, anime…). Shuffle deals again any time.
+
 ## What's new in 5.2
 
 Simpler, with less to wade through. No database changes needed.
@@ -149,7 +166,7 @@ Your list is stored in Supabase, not in the code, so nothing you've added is los
 
 You need free accounts at **Supabase** (database), **TMDB** (title data) and **Vercel** (hosting).
 
-1. **Supabase:** create a project. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql), then `upgrade_v2.sql`, `upgrade_v3.sql`, `upgrade_v4.sql` and `upgrade_v5.sql` in that order. Copy the Project URL and the anon public key from **Project Settings → API Keys**.
+1. **Supabase:** create a project. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql), then `upgrade_v2.sql`, `upgrade_v3.sql`, `upgrade_v4.sql`, `upgrade_v5.sql` and `upgrade_v6.sql` in that order. Copy the Project URL and the anon public key from **Project Settings → API Keys**.
 2. **TMDB:** sign up, then **Settings → API**, and copy the **API Read Access Token**.
 3. **Vercel:** import the GitHub repo. Set **Root Directory** to the folder that has `package.json`, and add these environment variables:
 

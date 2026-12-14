@@ -1352,3 +1352,4 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .drop:hover { border-color: var(--gold); color: var(--fg); }
 .drop-img { max-height: 220px; max-width: 100%; border-radius: var(--r-sm); }
 .peek-form { display: flex; flex: 1 1 160px; max-width: 340px; } .peek-form .peek-input { max-width: none; }
+.tabs.add-tabs { flex-wrap: wrap; border-radius: var(--r); }

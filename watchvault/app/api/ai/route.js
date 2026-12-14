@@ -243,7 +243,7 @@ export async function POST(request) {
                 text: `Turn what someone said about what they watched, read or played into updates for their tracker. Today is ${new Date().toISOString().slice(0, 10)}.
 Reply as JSON: {"updates":[{"title":"official title as they'd search it","kind":"movie|tv|anime|book|game|other","action":"completed|watching|plan|dropped|episodes|season|rate","season":number or null,"episodes":number or null,"episode":number or null,"rating":number 1-10 or null}]}.
 Rules: "finished season 2" → action "season", season 2. "watched 3 episodes" → action "episodes", episodes 3. "I'm on episode 5" → action "watching", episode 5. "finished X" → "completed". "started X" → "watching". "want to watch X" → "plan". "gave up on X" → "dropped". A rating like "9/10" or "loved it, 9" → rating. Keep their order. Only what they said.
-They said: """ + JSON.stringify(said),
+They said: ${JSON.stringify(said)}`,
               },
             ],
           },

@@ -39,7 +39,7 @@ export default function AddPage() {
           <p className="muted">No searching: say what you watched, show a screenshot, or share a link straight to WatchVault.</p>
         </div>
       </header>
-      <div className="tabs" role="tablist">
+      <div className="tabs add-tabs" role="tablist">
         {MODES.map((m) => (
           <button key={m.id} role="tab" aria-selected={mode === m.id} className={`tab-btn ${mode === m.id ? 'on' : ''}`} onClick={() => setMode(m.id)}>
             <m.icon width={16} height={16} /> {m.label}
