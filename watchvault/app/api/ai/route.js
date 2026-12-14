@@ -4,6 +4,8 @@
 // GET  /api/ai                → { enabled }
 // POST /api/ai { messages, list, hidden }   → { reply, cards }
 // POST /api/ai { mode: 'resolve', q }       → { titles }   (what a misspelt search probably meant)
+// POST /api/ai { mode: 'log', text }        → { updates } ("finished season 2 of Dark" → structured updates)
+// POST /api/ai { mode: 'identify', text?, image? } → { guesses } (what was that show?)
 //
 // Needs GEMINI_API_KEY (free from Google AI Studio, no card). Signed-in users only.
 
@@ -227,6 +229,57 @@ export async function POST(request) {
         titles = [];
       }
       return Response.json({ titles: (Array.isArray(titles) ? titles : []).filter((t) => typeof t === 'string').slice(0, 3) });
+    }
+
+    if (body.mode === 'log') {
+      // "I finished season 2 of Dark, watched three episodes of One Piece and started Dune" → structured updates
+      const said = String(body.text || '').slice(0, 1500);
+      const d = await gemini({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Turn what someone said about what they watched, read or played into updates for their tracker. Today is ${new Date().toISOString().slice(0, 10)}.
+Reply as JSON: {"updates":[{"title":"official title as they'd search it","kind":"movie|tv|anime|book|game|other","action":"completed|watching|plan|dropped|episodes|season|rate","season":number or null,"episodes":number or null,"episode":number or null,"rating":number 1-10 or null}]}.
+Rules: "finished season 2" → action "season", season 2. "watched 3 episodes" → action "episodes", episodes 3. "I'm on episode 5" → action "watching", episode 5. "finished X" → "completed". "started X" → "watching". "want to watch X" → "plan". "gave up on X" → "dropped". A rating like "9/10" or "loved it, 9" → rating. Keep their order. Only what they said.
+They said: """ + JSON.stringify(said),
+              },
+            ],
+          },
+        ],
+        generationConfig: { temperature: 0.1, responseMimeType: 'application/json', maxOutputTokens: 800 },
+      });
+      const text = d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}';
+      let out = {};
+      try {
+        out = JSON.parse(text);
+      } catch {
+        out = {};
+      }
+      const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+      const updates = (Array.isArray(out.updates) ? out.updates : []).filter((u) => u && typeof u.title === 'string').slice(0, 12).map((u) => ({ title: u.title.slice(0, 120), kind: String(u.kind || 'tv'), action: String(u.action || 'completed'), season: num(u.season), episodes: num(u.episodes), episode: num(u.episode), rating: num(u.rating) }));
+      return Response.json({ updates });
+    }
+
+    if (body.mode === 'identify') {
+      // What was that show? A described plot, a half-remembered name, or a screenshot.
+      const text = String(body.text || '').slice(0, 1500);
+      const parts = [{ text: `Identify the film, TV series, anime or drama the person means. Consider every country (Hollywood, anime, K-drama, Bollywood, Pakistani and Turkish dramas, short dramas on apps). ${text ? `Their description: ${JSON.stringify(text)}.` : ''} ${body.image ? 'They attached a screenshot from it.' : ''} Reply as JSON: {"guesses":[{"title":"official title","year":number or null,"kind":"movie|tv|anime","why":"one short reason"}]} with up to 4 real titles, most likely first.` }];
+      if (body.image && /^data:image\/(png|jpe?g|webp);base64,/.test(body.image) && body.image.length < 3_000_000) {
+        const [, mime, data] = body.image.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+        parts.push({ inline_data: { mime_type: mime, data } });
+      }
+      const d = await gemini({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json', maxOutputTokens: 600 } });
+      const raw = d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}';
+      let out = {};
+      try {
+        out = JSON.parse(raw);
+      } catch {
+        out = {};
+      }
+      const guesses = (Array.isArray(out.guesses) ? out.guesses : []).filter((g) => g && typeof g.title === 'string').slice(0, 4).map((g) => ({ title: g.title.slice(0, 120), year: Number(g.year) || null, kind: String(g.kind || ''), why: String(g.why || '').slice(0, 200) }));
+      return Response.json({ guesses });
     }
 
     if (body.mode === 'crossover') {

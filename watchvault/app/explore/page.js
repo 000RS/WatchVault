@@ -28,6 +28,7 @@ import { tasteGenreIds, tasteProfile } from '@/lib/taste';
 import Shelf from '@/components/Shelf';
 import { TitleTile } from '@/components/Tiles';
 import { Icon } from '@/components/Icons';
+import PeekBar from '@/components/PeekBar';
 import AskPanel, { useAiEnabled } from '@/components/Ask';
 import { SHELF_KINDS, trendingShelf } from '@/lib/shelves';
 import CustomAdd from '@/components/CustomAdd';
@@ -108,6 +109,24 @@ export default function ExplorePage() {
   const tabs = TABS.filter((t) => !t.ai || ai);
   const current = tabs.find((t) => t.id === tab) || tabs[0];
 
+  const peek = (
+    <PeekBar title="Explore">
+      <form className="peek-form" role="search" onSubmit={(e) => (e.preventDefault(), submit(), window.scrollTo({ top: 0 }))}>
+        <input className="input peek-input" type="search" placeholder="Search anything" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Search" enterKeyHint="search" />
+      </form>
+      {searching ? (
+        <button className="btn sm" onClick={() => (setDraft(''), setQ(''), setSf(EMPTY_FILTERS), window.scrollTo({ top: 0 }))}>
+          Back to Explore
+        </button>
+      ) : (
+        !['ask', 'studios', 'season'].includes(tab) && (
+          <button className="btn sm" onClick={() => (setRound(Math.floor(Math.random() * 1e6)), window.scrollTo({ top: 0 }))}>
+            <Icon.Shuffle width={16} height={16} /> <span className="hide-phone">Shuffle</span>
+          </button>
+        )
+      )}
+    </PeekBar>
+  );
   const searchBar = (
     <div className="search-block">
       <form className="search-bar" role="search" onSubmit={(e) => (e.preventDefault(), submit(), searchRef.current?.blur())}>
@@ -148,6 +167,7 @@ export default function ExplorePage() {
           </div>
         </header>
         {searchBar}
+        {peek}
         <div className="page-enter" data-explore="search" style={{ gap: 'inherit' }}>
           <SearchResults q={q} f={sf} onPick={(t) => (setDraft(t), setQ(t))} />
         </div>
@@ -162,6 +182,7 @@ export default function ExplorePage() {
         </div>
       </header>
       {searchBar}
+      {peek}
       <div className="explore-nav">
         <div className="tabs" role="tablist">
           {tabs.map((t) => (

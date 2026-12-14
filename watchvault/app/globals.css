@@ -1337,3 +1337,18 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .trope-chips .chip.never { border-color: color-mix(in srgb, #e5484d 60%, transparent); color: #f2a7aa; background: color-mix(in srgb, #e5484d 10%, transparent); text-decoration: line-through; text-decoration-thickness: 1px; }
 .perfect-item { display: grid; gap: 6px; align-content: start; }
 .perfect-why { color: var(--gold-hi); line-height: 1.35; }
+/* v6: Add (say it, screenshot, link) */
+.say-box { position: relative; }
+.say-text { width: 100%; padding-right: 76px; resize: vertical; min-height: 96px; }
+.mic-btn { position: absolute; right: 12px; top: 12px; width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--fg); display: grid; place-items: center; cursor: pointer; }
+.mic-btn.on { background: var(--gold); border-color: transparent; color: #fff; animation: mic-pulse 1.4s ease-in-out infinite; }
+@keyframes mic-pulse { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--gold) 25%, transparent); } }
+.say-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.say-row.off { opacity: .5; }
+.say-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); flex: none; }
+.say-row .poster-sm { width: 44px; flex: none; }
+.say-row .select.inline { max-width: 100%; min-height: 34px; }
+.drop { display: grid; place-items: center; gap: 10px; padding: 26px; border: 1.5px dashed var(--line-strong); border-radius: var(--r); color: var(--muted); cursor: pointer; text-align: center; }
+.drop:hover { border-color: var(--gold); color: var(--fg); }
+.drop-img { max-height: 220px; max-width: 100%; border-radius: var(--r-sm); }
+.peek-form { display: flex; flex: 1 1 160px; max-width: 340px; } .peek-form .peek-input { max-width: none; }

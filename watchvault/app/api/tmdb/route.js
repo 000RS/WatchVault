@@ -8,7 +8,7 @@ const ALLOWED = new RegExp(
     [
       'search/(multi|movie|tv|person|company|collection|keyword)',
       '(movie|tv)/\\d+',
-      '(movie|tv)/\\d+/(recommendations|similar|credits|aggregate_credits|watch/providers)',
+      '(movie|tv)/\\d+/(recommendations|similar|credits|aggregate_credits|watch/providers|keywords)',
       'tv/\\d+/season/\\d+',
       'find/tt\\d+',
       'person/\\d+',
