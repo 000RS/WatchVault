@@ -61,6 +61,7 @@ const SECONDARY = [
   { href: '/lists', label: 'Lists', icon: Icon.Stack },
   { href: '/top', label: 'Top lists', icon: Icon.Trophy },
   { href: '/friends', label: 'Friends', icon: Icon.Users },
+  { href: '/activity', label: 'History', icon: Icon.Clock },
   { href: '/import', label: 'Import & export', icon: Icon.Upload },
   { href: '/settings', label: 'Settings', icon: Icon.Settings },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message },

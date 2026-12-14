@@ -146,7 +146,7 @@ export async function fetchList() {
     rows.push(...data);
     if (data.length < 1000) break;
   }
-  // Statuses from older versions (On hold, Stopped, Tried, Seen clips) fold into the four, once.
+  // Statuses from older versions (On hold, Stopped, Tried) fold into the four, once.
   const legacy = rows.filter((r) => LEGACY_STATUS[r.status]);
   if (legacy.length) {
     const groups = new Map();
