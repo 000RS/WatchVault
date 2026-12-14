@@ -21,13 +21,45 @@ export function keptOnAnilist() {
     return new Set();
   }
 }
+/** "Keep as is": remembered on the entry itself, so it holds on every device (and in this browser as a backup). */
 export function keepOnAnilist(ids) {
   try {
     const s = keptOnAnilist();
     ids.forEach((id) => s.add(id));
     localStorage.setItem(KEEP_KEY, JSON.stringify([...s]));
   } catch {
-    /* storage blocked: the banner may come back, nothing else is affected */
+    /* storage blocked: the saved flag below still works */
+  }
+  const byId = new Map(getStoreEntries().map((e) => [e.id, e]));
+  for (const id of ids) {
+    const e = byId.get(id);
+    if (e && !e.meta?.anilistOnly) updateEntry(id, { meta: { ...(e.meta || {}), anilistOnly: true } }, { delay: 0 }).catch(() => {});
+  }
+}
+
+/**
+ * Anime still saved one season at a time. Manga is never counted (it lives on AniList, not TMDB),
+ * nor anything you chose to keep as it is.
+ */
+export function needsLinking(entries, kept = keptOnAnilist()) {
+  return (entries || []).filter((e) => e.source === 'anilist' && e.media_type === 'anime' && !e.meta?.anilistOnly && !kept.has(e.id));
+}
+
+/** A match good enough to use without asking. */
+const isClear = ([first, second]) => Boolean(first && first.score >= AUTO && (!second || first.score - second.score >= 0.03 || first.item.title === second.item.title));
+
+/**
+ * Right after an anime is added from AniList (Swipe, the season list, search, an import), move it onto
+ * the full TMDB show so it never needs the update. Titles TMDB doesn't have are marked to stay as they are.
+ */
+export async function linkOneQuietly(entry) {
+  if (!entry || entry.source !== 'anilist' || entry.media_type !== 'anime' || String(entry.id).startsWith('tmp-')) return;
+  try {
+    const cands = await tmdbCandidatesFor(entry);
+    if (isClear(cands)) await mergeInto(entry, cands[0].item);
+    else if (!cands.some((c) => c.score >= 0.3)) keepOnAnilist([entry.id]);
+  } catch {
+    /* offline or busy: the banner offers it later */
   }
 }
 
@@ -111,7 +143,8 @@ export async function mergeInto(e, item) {
   if (hint && counts.length && (e.status === 'completed' || e.status === 'stopped')) {
     episodes = counts.slice(0, Math.min(hint, counts.length)).reduce((a, b) => a + b, 0);
   }
-  const status = e.status === 'completed' && hint && hint < counts.length ? 'stopped' : e.status;
+  // Finished season 3 of a 5-season show: you're part-way through the show, not done with it.
+  const status = e.status === 'completed' && hint && hint < counts.length ? 'watching' : e.status;
   const row = { ...snapshotFromTitle(t), category: 'anime', ...progressFor(t, { status, episodes: status === 'completed' ? null : episodes }) };
   await updateEntry(e.id, row, { delay: 0 });
   return 'linked';
@@ -124,7 +157,11 @@ export async function mergeInto(e, item) {
 export async function linkAnimeToTmdb(onProgress = () => {}) {
   await refresh();
   const kept = keptOnAnilist();
-  const todo = getStoreEntries().filter((e) => e.source === 'anilist' && !kept.has(e.id));
+  const todo = needsLinking(getStoreEntries(), kept);
+  // Anything kept in this browser before the choice was saved to your account: save it now.
+  const local = getStoreEntries().filter((e) => kept.has(e.id) && !e.meta?.anilistOnly);
+  if (local.length) keepOnAnilist(local.map((e) => e.id));
+  const notOnTmdb = [];
   const review = [];
   const failed = [];
   let done = 0;
@@ -137,9 +174,8 @@ export async function linkAnimeToTmdb(onProgress = () => {}) {
       const e = todo[next++];
       try {
         const cands = await tmdbCandidatesFor(e);
-        const [first, second] = cands;
-        const clear = first && first.score >= AUTO && (!second || first.score - second.score >= 0.03 || first.item.title === second.item.title);
-        if (clear) {
+        const first = cands[0];
+        if (isClear(cands)) {
           try {
             await mergeInto(e, first.item);
           } catch (err) {
@@ -149,7 +185,8 @@ export async function linkAnimeToTmdb(onProgress = () => {}) {
             await mergeInto(e, first.item);
           }
           done++;
-        } else review.push({ entry: e, candidates: cands.filter((c) => c.score >= 0.3).map((c) => c.item) });
+        } else if (!cands.some((c) => c.score >= 0.3)) notOnTmdb.push(e.id);
+        else review.push({ entry: e, candidates: cands.filter((c) => c.score >= 0.3).map((c) => c.item) });
       } catch (err) {
         failed.push({ entry: e, error: err.message || String(err) });
       }
@@ -158,5 +195,7 @@ export async function linkAnimeToTmdb(onProgress = () => {}) {
   }
   // Merges must not race each other for the same show, so keep this small.
   await Promise.all(Array.from({ length: Math.min(3, todo.length) }, worker));
-  return { done, review, failed };
+  // Nothing like it on TMDB (an OVA, a special, a short): it stays as it is and stops being counted.
+  if (notOnTmdb.length) keepOnAnilist(notOnTmdb);
+  return { done, review, failed, kept: notOnTmdb.length };
 }

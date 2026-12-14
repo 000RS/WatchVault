@@ -7,6 +7,7 @@ import { anilistUserList } from '@/lib/catalog';
 import { CATEGORY_SHORT, STATUSES, STATUS_LABEL } from '@/lib/categories';
 import { keyOfTitle, progressFor, snapshotFromTitle } from '@/lib/list';
 import { saveEntries, useEntries } from '@/lib/store';
+import { linkAnimeToTmdb } from '@/lib/linkAnime';
 import Poster from '@/components/Poster';
 import ExportSheet from '@/components/ExportSheet';
 import { toast } from '@/lib/toast';
@@ -165,6 +166,8 @@ export default function ImportPage() {
     try {
       const saved = await saveEntries(toRows);
       setResult({ count: saved.length, notFound: leftover.split('\n').filter((l) => l.trim()).length });
+      // Anime matched on AniList get moved onto the full shows in the background; only unclear ones are left for you.
+      if (saved.some((e) => e.source === 'anilist' && e.media_type === 'anime')) linkAnimeToTmdb().catch(() => {});
       setStage('done');
     } catch (e) {
       toast(e.message, { kind: 'error' });

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useEntries } from '@/lib/store';
-import { keepOnAnilist, keptOnAnilist, linkAnimeToTmdb, mergeInto, tmdbCandidatesFor } from '@/lib/linkAnime';
+import { keepOnAnilist, linkAnimeToTmdb, mergeInto, needsLinking, tmdbCandidatesFor } from '@/lib/linkAnime';
 import { searchCatalog } from '@/lib/catalog';
 import { toast } from '@/lib/toast';
 import Sheet from './Sheet';
@@ -15,8 +15,7 @@ export default function LinkAnimeBanner() {
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [, bump] = useState(0);
-  const kept = keptOnAnilist();
-  const count = (entries || []).filter((e) => e.source === 'anilist' && !kept.has(e.id)).length;
+  const count = needsLinking(entries).length;
   if (!count && !open) return null;
 
   async function run() {
@@ -69,6 +68,7 @@ export default function LinkAnimeBanner() {
           <div className="stack">
             <p className="lede">
               {result.done ? `${result.done} merged.` : 'Nothing merged automatically.'}{' '}
+              {result.kept ? `${result.kept} aren't on TMDB (specials, OVAs, shorts), so they stay as they are. ` : ''}
               {result.review.length ? `${result.review.length} need you to pick the right show.` : ''}
               {result.failed.length ? ` ${result.failed.length} hit a problem.` : ''}
               {!result.review.length && !result.failed.length ? ' All done.' : ''}
