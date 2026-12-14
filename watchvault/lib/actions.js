@@ -52,11 +52,11 @@ export function quickAddLabel(status, pct) {
 }
 
 const filling = new Set();
-/** Fetch seasons, episodes, runtime and genres for an entry saved from a search result. */
-export async function fillDetails(entry) {
+/** Fetch seasons, episodes, runtime and genres for an entry saved from a search result. `force` refreshes everything (Vault Doctor). */
+export async function fillDetails(entry, { force = false } = {}) {
   if (!entry || entry.source !== 'tmdb' || filling.has(entry.id) || String(entry.id).startsWith('tmp-')) return entry;
   const needs = entry.media_type === 'tv' ? !entry.season_episode_counts?.length || !entry.genres : !entry.runtime || !entry.genres;
-  if (!needs) return entry;
+  if (!needs && !force) return entry;
   filling.add(entry.id);
   try {
     const t = await getTitle('tmdb', entry.media_type, entry.source_id);
@@ -72,6 +72,9 @@ export async function fillDetails(entry) {
           })
         : {};
     const patch = { ...snap, ...progress };
+    // Your own notes on the title (how you watched it, the app it's on) always win over catalogue data.
+    if (snap.meta || entry.meta) patch.meta = { ...(snap.meta || {}), ...(entry.meta || {}) };
+    if (force && entry.status === 'completed') Object.assign(patch, progressFor(t, { status: 'completed' }));
     delete patch.source;
     delete patch.source_id;
     delete patch.media_type;

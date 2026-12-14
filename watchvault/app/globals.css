@@ -1297,3 +1297,32 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .step-head .poster-sm { width: 52px; flex: none; }
 .step-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; position: sticky; bottom: -26px; padding: 12px 0; background: var(--bg-2); }
 @media (max-width: 640px) { .bulkbar { left: 12px; right: 12px; transform: none; justify-content: center; } }
+.menu-row.off { opacity: 0.55; }
+.menu-row svg { color: var(--muted); }
+/* v6: Vault Doctor */
+.doctor-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.doctor-stat { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.doctor-stat b { font-size: 1.6rem; font-family: var(--display); }
+.doctor-stat.warn b { color: var(--gold-hi); }
+.doctor-pair { padding: 14px; display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: center; }
+.doctor-copy { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.doctor-copy .poster-sm { width: 44px; flex: none; }
+.doctor-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doctor-check { align-items: flex-start; }
+.doctor-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+@media (max-width: 760px) { .doctor-pair { grid-template-columns: 1fr; } }
+/* v6: My services */
+.svc-row { display: grid; grid-template-columns: minmax(180px, 1.2fr) 1fr auto; gap: 14px; align-items: center; }
+.svc-row.mine { background: color-mix(in srgb, var(--gold) 7%, transparent); }
+.svc-logo { border-radius: 8px; flex: none; }
+.svc-name b { white-space: nowrap; }
+.svc-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.svc-bar i { display: block; height: 100%; background: var(--gold); border-radius: 999px; }
+.svc-price { width: 90px; min-height: 34px; padding-block: 5px; }
+.svc-titles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+.svc-title { display: grid; gap: 4px; width: 72px; }
+.svc-title .poster-sm { width: 72px; }
+@media (max-width: 760px) { .svc-row { grid-template-columns: 1fr; } }
+/* v6: Release radar */
+.radar-tag { justify-self: start; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+.radar-tag.sure { color: var(--completed, #7ccf9b); border-color: color-mix(in srgb, var(--completed, #7ccf9b) 50%, transparent); }

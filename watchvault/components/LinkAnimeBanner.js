@@ -41,7 +41,7 @@ export default function LinkAnimeBanner() {
       {count > 0 && (
         <div className="panel banner">
           <div className="stack-sm">
-            <h2 className="h-sub">{count} anime need one quick update</h2>
+            <h2 className="h-sub">{count} anime {count === 1 ? "needs" : "need"} one quick update</h2>
             <p className="muted">
               They were saved one season at a time, so some shows look like they appear twice. Updating turns each one into a single show with every
               season. Your progress, ratings and notes are kept.

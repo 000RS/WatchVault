@@ -392,6 +392,54 @@ export async function getTitleFull(source, mediaType, id) {
 }
 const prov = (p) => ({ id: p.provider_id, name: p.provider_name, logo: img(p.logo_path, 'w92') });
 
+/**
+ * Where each title streams in your region (subscription, free or with ads), cached on this device for a week.
+ * Returns Map(key → [{ id, name, logo }]). `onProgress(done, total)` while it works.
+ */
+export async function streamingFor(entries, onProgress = () => {}) {
+  const KEY = 'wv:providers';
+  let cache = {};
+  try {
+    cache = JSON.parse(localStorage.getItem(KEY) || '{}');
+  } catch {
+    /* fresh */
+  }
+  const week = 7 * 864e5;
+  const out = new Map();
+  const todo = [];
+  for (const e of entries) {
+    if (e.source !== 'tmdb' || !['movie', 'tv'].includes(e.media_type)) continue;
+    const k = `${e.media_type}:${e.source_id}`;
+    if (cache[k] && Date.now() - cache[k].at < week) out.set(k, cache[k].p);
+    else todo.push([k, e]);
+  }
+  let done = 0;
+  onProgress(0, todo.length);
+  let next = 0;
+  async function worker() {
+    while (next < todo.length) {
+      const [k, e] = todo[next++];
+      try {
+        const d = await tmdb(`${e.media_type}/${e.source_id}/watch/providers`);
+        const wp = d.results?.[REGION] || {};
+        const p = (wp.flatrate || []).concat(wp.free || [], wp.ads || []).map(prov);
+        out.set(k, p);
+        cache[k] = { at: Date.now(), p };
+      } catch {
+        out.set(k, []);
+      }
+      onProgress(++done, todo.length);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(cache));
+  } catch {
+    /* storage full or blocked */
+  }
+  return out;
+}
+
 /** Streaming services available in your region, most popular first. */
 export async function streamingServices(mediaType = 'movie') {
   const d = await tmdb(`watch/providers/${mediaType}`, { watch_region: REGION });
