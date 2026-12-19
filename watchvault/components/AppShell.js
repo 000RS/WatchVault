@@ -10,6 +10,7 @@ import QuickJump from './QuickJump';
 import { prefsOf } from '@/lib/prefs';
 import Toaster from './Toaster';
 import { ThemePicker, useStoryTheme } from './Storybook';
+import { AtlasHeader, ToolIndex } from './AtlasExperience';
 
 const AuthContext = createContext({ session: null, user: null });
 
@@ -177,7 +178,7 @@ export default function AppShell({ children }) {
   return (
     <AuthContext.Provider value={{ session, user: session.user }}>
       <Ambient />
-      <Frame>{children}</Frame>
+      {path === '/' ? children : <Frame>{children}</Frame>}
       <Toaster />
     </AuthContext.Provider>
   );
@@ -199,71 +200,22 @@ function chapterFor(path) {
 }
 
 function Frame({ children }) {
-  const path = usePathname();
-  const profile = useProfile();
-  const { user } = useAuth();
-  const [theme, setTheme] = useStoryTheme(user?.id || 'guest');
-  const active = (href) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
-  const { pinned, others } = menuFor(profile);
-  const tabs = pinned.slice(0, 4);
-  const links = secondaryFor(profile);
-  const moreActive = links.some((l) => active(l.href)) || path === '/more';
-
-  return (
-    <div className="frame" data-chapter={chapterFor(path)} data-rs-theme={theme}>
-      <aside className="sidebar" aria-label="Main">
-        <Link href="/" className="rs-brand" aria-label="R.S. home">R<span>/</span>S<span className="rs-brand-dot">.</span></Link>
-        <button className="side-search" onClick={() => window.dispatchEvent(new Event('wv:quickjump'))}>
-          <Icon.Search width={16} height={16} />
-          <span>Quick find</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <nav className="side-nav">
-          {pinned.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
-              <l.icon />
-              <span>{l.label}</span>
-            </Link>
-          ))}
-          <div className="side-gap" />
-          {others.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
-              <l.icon />
-              <span>{l.label}</span>
-            </Link>
-          ))}
-        </nav>
-        <ThemePicker value={theme} onChange={setTheme} />
-        {profile?.username && (
-          <Link href={`/u/${profile.username}`} className="side-profile">
-            <span className="avatar sm">{(profile.display_name || profile.username)[0].toUpperCase()}</span>
-            <span className="side-profile-name">{profile.display_name || `@${profile.username}`}</span>
-          </Link>
-        )}
-      </aside>
-
-      <main className="main">
-        <header className="rs-topline"><Link href="/" className="rs-brand rs-mobile-brand" aria-label="R.S. home">R<span>/</span>S<span className="rs-brand-dot">.</span></Link><div className="row"><button className="btn sm" onClick={() => window.dispatchEvent(new Event("wv:quickjump"))}><Icon.Search width={16} height={16}/> Quick find</button><ThemePicker value={theme} onChange={setTheme}/></div></header>
-        <div className="page-enter" key={path}>
-          {children}
-        </div>
-      </main>
-
-      <QuickJump pages={[...pinned, ...others]} />
-      <nav className="tabbar" aria-label="Main">
-        {tabs.map((l) => (
-          <Link key={l.href} href={l.href} className={`tab ${active(l.href) ? 'on' : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
-            <l.icon />
-            <span>{l.label}</span>
-          </Link>
-        ))}
-        <Link href="/more" className={`tab ${moreActive ? 'on' : ''}`} aria-current={moreActive ? 'page' : undefined}>
-          <Icon.User />
-          <span>You</span>
-        </Link>
-      </nav>
-    </div>
-  );
+  const path=usePathname();
+  const profile=useProfile();
+  const {user}=useAuth();
+  const [theme,setTheme]=useStoryTheme(user?.id||'guest');
+  const [menu,setMenu]=useState(false);
+  const {pinned,others}=menuFor(profile);
+  useEffect(()=>{setMenu(false)},[path]);
+  return <div className="frame a8-advanced" data-chapter={chapterFor(path)} data-rs-theme={theme}>
+    <AtlasHeader profile={profile} toolsOpen={menu} onTools={()=>setMenu(true)} onSearch={()=>window.dispatchEvent(new Event('wv:quickjump'))}/>
+    <main className="a8-advanced-body">
+      <div className="a8-advanced-header-note"><Link href="/">← Screening room</Link><ThemePicker value={theme} onChange={setTheme}/></div>
+      <div className="page-enter" key={path}>{children}</div>
+    </main>
+    <QuickJump pages={[...pinned,...others]}/>
+    {menu&&<ToolIndex onClose={()=>setMenu(false)} extra={[...pinned,...others].map(p=>[p.href,p.label])}/>}
+  </div>
 }
 
 
@@ -389,3 +341,4 @@ function SetupNeeded() {
     </div>
   );
 }
+

@@ -1,6 +1,7 @@
 import './globals.css';
 import './storybook.css';
 import './rs7.css';
+import './rs8.css';
 import AppShell from '@/components/AppShell';
 
 export const metadata = {
@@ -13,7 +14,7 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0b1310',
+  themeColor: '#182723',
   colorScheme: 'dark',
 };
 
@@ -32,3 +33,4 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
