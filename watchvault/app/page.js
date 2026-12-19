@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries, hiddenCategories, saveProfile } from '@/lib/store';
 import { fetchActivity, fetchTopLists, friendships } from '@/lib/social';
-import { EntryRow, TasteCard, TopPodiums, VaultHero, withDefaults } from '@/components/Vault';
+import { EntryRow, TasteCard, TopPodiums, showcaseFor, withDefaults } from '@/components/Vault';
 import { GoalsCard, UpNext } from '@/components/UpNext';
 import { Rediscover, TonightCard, VaultShelves } from '@/components/HomeExtras';
 import { isScreen } from '@/lib/categories';
@@ -12,6 +12,7 @@ import { ActivityList } from '@/components/ActivityList';
 import { useAuth } from '@/components/AppShell';
 import { toast } from '@/lib/toast';
 import LinkAnimeBanner from '@/components/LinkAnimeBanner';
+import { StoryCover, ChapterDoors } from '@/components/Storybook';
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -42,10 +43,12 @@ export default function HomePage() {
   if (error && !entries) return <p className="notice error">{error}</p>;
   if (loading) return <div className="skeleton" style={{ height: 380, aspectRatio: 'auto' }} />;
 
-  if (!entries.length) {
+  if (!entries?.length) {
     return (
-      <div className="empty">
-        <h1 className="h-display">Your vault is empty</h1>
+      <div className="stack">
+        <StoryCover name={profile?.display_name?.split(" ")[0]} entries={[]} />
+        <ChapterDoors />
+        <h2 className="h-section">Start your collection</h2>
         <p className="lede">Bring in a list you already have, or tick off what you&apos;ve seen from the best-known titles of every year.</p>
         <div className="row">
           <Link href="/import" className="btn primary">
@@ -104,11 +107,10 @@ export default function HomePage() {
     <>
       <LinkAnimeBanner />
       {profile && !profile.username && <UsernamePrompt />}
-      <VaultHero
-        profile={profile}
-        entries={visible}
-        topLists={topLists}
-        isSelf
+      <StoryCover
+        name={(profile?.display_name || profile?.username || "").split(" ")[0]}
+        entries={everything}
+        showcase={showcaseFor(visible, topLists, showcaseSize)}
         actions={
           <>
             <Link href="/top" className="btn sm">
@@ -134,6 +136,7 @@ export default function HomePage() {
           </>
         }
       />
+      <ChapterDoors />
       {sections.filter((s) => s.on).map((s) => blocks[s.id] || null)}
     </>
   );
