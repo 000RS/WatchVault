@@ -29,11 +29,14 @@ export async function GET(request) {
   const endpoint = (sp.get('path') || '').replace(/^\/+|\/+$/g, '');
   if (!ALLOWED.test(endpoint)) return Response.json({ error: 'Endpoint not allowed' }, { status: 404 });
 
-  const params = {};
+  if(request.nextUrl.search.length>2500)return Response.json({error:'Catalogue query is too long.'},{status:400});
+  const params = Object.create(null);
   sp.forEach((value, key) => {
-    if (key !== 'path' && key !== 'api_key') params[key] = value;
+    if (/^[a-zA-Z][a-zA-Z0-9_.]{0,45}$/.test(key) && key !== 'path' && key !== 'api_key' && value.length<=400) params[key] = value;
   });
 
+  if('page' in params)params.page=String(Math.max(1,Math.min(500,Math.trunc(Number(params.page)||1))));
+  if('include_adult' in params || /^(search|discover)\//.test(endpoint))params.include_adult='false';
   const isDetail = /^(movie|tv)\/\d+$/.test(endpoint);
   try {
     const data = await tmdbServer(endpoint, params, { revalidate: isDetail ? 21600 : 3600 });
@@ -48,3 +51,4 @@ export async function GET(request) {
     );
   }
 }
+

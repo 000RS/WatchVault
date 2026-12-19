@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { companyInfo, companyTitles } from '@/lib/catalog';
@@ -59,7 +61,7 @@ export default function StudioPage() {
           <Icon.Back width={16} height={16} /> Back
         </button>
       </div>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           {info?.logo && <img src={info.logo} alt="" className="studio-logo" />}
           <h1 className="h-page">{info?.name || 'Studio'}</h1>
@@ -75,7 +77,7 @@ export default function StudioPage() {
             </button>
           ))}
         </div>
-      </header>
+      </ChapterHeading>
       {error && <p className="notice error">{error}</p>}
       <div className="grid-posters">
         {grid.items.map((i) => (
@@ -94,3 +96,4 @@ export default function StudioPage() {
     </>
   );
 }
+

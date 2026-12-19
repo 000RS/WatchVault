@@ -62,7 +62,7 @@ const keyOf = (c) => `${c.source}:${c.mediaType}:${c.sourceId}`;
 // Exports from Trakt, Simkl, IMDb and similar carry real IDs: use them directly.
 async function byId({ tmdbId, tmdbType, imdbId }) {
   if (tmdbId && /^\d+$/.test(String(tmdbId))) {
-    for (const type of tmdbType ? [tmdbType] : ['movie', 'tv']) {
+    for (const type of ['movie', 'tv'].includes(tmdbType) ? [tmdbType] : ['movie', 'tv']) {
       const d = await tmdbServer(`${type}/${tmdbId}`, {}, { revalidate: 86400 }).catch(() => null);
       if (d?.id) return normalizeTmdb(d, type);
     }
@@ -189,3 +189,4 @@ export async function POST(request) {
     return Response.json({ error: e.message || 'Matching failed.' }, { status: e.status || 500 });
   }
 }
+

@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useEntries } from '@/lib/store';
 import { fetchTopLists, saveTopList } from '@/lib/social';
@@ -45,12 +47,12 @@ export default function TopPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Top lists</h1>
           <p className="lede">Your overall top {MAX} leads your vault and your profile. Each shelf gets its own ranking too.</p>
         </div>
-      </header>
+      </ChapterHeading>
       <p className="muted small">Your profile shows the top {profile?.showcase_size || 5} of each list. Drag ⠿ or use the arrows to reorder. Change how many show in Settings.</p>
       {keys.length > 2 && (
         <nav className="chips" aria-label="Jump to a list">
@@ -182,3 +184,4 @@ function Picker({ listKey, entries, taken, onClose, onPick }) {
     </Sheet>
   );
 }
+

@@ -1,4 +1,5 @@
 'use client';
+import { EditorialFeature } from '@/components/EditorialWorkspace';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -95,7 +96,7 @@ export default function TitlePage() {
         </button>
       </div>
 
-      <section className="title-hero">
+      <EditorialFeature className="title-hero">
         {title?.backdrop && (
           <div className="title-backdrop" aria-hidden="true">
             <img src={title.backdrop} alt="" />
@@ -120,7 +121,7 @@ export default function TitlePage() {
             </p>
           )}
         </div>
-      </section>
+      </EditorialFeature>
 
       <div className="title-body">
         <div className="stack">
@@ -184,3 +185,4 @@ function AddPanel({ title }) {
     </div>
   );
 }
+

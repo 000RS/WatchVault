@@ -1,4 +1,5 @@
 'use client';
+import { EditorialFeature } from '@/components/EditorialWorkspace';
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -41,7 +42,7 @@ export default function PersonPage() {
           <Icon.Back width={16} height={16} /> Back
         </button>
       </div>
-      <section className="person-hero">
+      <EditorialFeature className="person-hero">
         <span className="person-photo">{person.photo ? <img src={person.photo} alt="" /> : <span>{person.name[0]}</span>}</span>
         <div className="stack">
           <h1 className="h-page">{person.name}</h1>
@@ -53,7 +54,7 @@ export default function PersonPage() {
           )}
           {person.bio && <p className="overview clamp">{person.bio}</p>}
         </div>
-      </section>
+      </EditorialFeature>
       {roles.length > 1 && (
         <div className="tabs" role="tablist">
           {roles.map((r) => (
@@ -78,3 +79,4 @@ export default function PersonPage() {
     </>
   );
 }
+

@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -37,7 +39,7 @@ export default function BlendsPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Blends</h1>
           <p className="muted">A shared watchlist with friends. R.S. suggests what none of you have seen yet, everyone votes, and you pick tonight&apos;s watch together.</p>
@@ -45,7 +47,7 @@ export default function BlendsPage() {
         <button className="btn sm primary" onClick={() => setMaking(!making)}>
           New blend
         </button>
-      </header>
+      </ChapterHeading>
       {error && <p className="notice">{error}</p>}
       {making && (
         <form className="panel stack" style={{ padding: 18 }} onSubmit={create}>
@@ -101,3 +103,4 @@ export default function BlendsPage() {
     </>
   );
 }
+

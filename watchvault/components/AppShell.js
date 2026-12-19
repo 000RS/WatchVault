@@ -11,6 +11,8 @@ import { prefsOf } from '@/lib/prefs';
 import Toaster from './Toaster';
 import { ThemePicker, useStoryTheme } from './Storybook';
 import { AtlasHeader, ToolIndex } from './AtlasExperience';
+import { ChapterWorkspace } from './EditorialWorkspace';
+import { AppearanceSwitch } from './Appearance';
 
 const AuthContext = createContext({ session: null, user: null });
 
@@ -109,8 +111,8 @@ export default function AppShell({ children }) {
   }, [sb, isPreview]);
 
   useEffect(() => {
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') navigator.serviceWorker.register('/sw.js').catch(() => {});
-  }, []);
+    if (!isPreview && 'serviceWorker' in navigator && process.env.NODE_ENV === 'production') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }, [isPreview]);
 
   useEffect(() => {
     if (isPreview) return;
@@ -134,12 +136,11 @@ export default function AppShell({ children }) {
   if (isPublic) {
     return (
       <AuthContext.Provider value={{ session: session || null, user: session?.user || null }}>
-        <Ambient />
         {session ? (
           <Frame>{children}</Frame>
         ) : (
           <>
-            <header className="public-bar">
+            <header className="public-bar a9-public-bar">
               <Link href="/" className="brand">
                 <BrandMark />
                 R.S.
@@ -148,9 +149,7 @@ export default function AppShell({ children }) {
                 Sign in
               </Link>
             </header>
-            <main className="main">
-              <div className="page-enter">{children}</div>
-            </main>
+            <ChapterWorkspace appearanceControls={false}>{children}</ChapterWorkspace>
           </>
         )}
         <Toaster />
@@ -209,10 +208,7 @@ function Frame({ children }) {
   useEffect(()=>{setMenu(false)},[path]);
   return <div className="frame a8-advanced" data-chapter={chapterFor(path)} data-rs-theme={theme}>
     <AtlasHeader profile={profile} toolsOpen={menu} onTools={()=>setMenu(true)} onSearch={()=>window.dispatchEvent(new Event('wv:quickjump'))}/>
-    <main className="a8-advanced-body">
-      <div className="a8-advanced-header-note"><Link href="/">← Screening room</Link><ThemePicker value={theme} onChange={setTheme}/></div>
-      <div className="page-enter" key={path}>{children}</div>
-    </main>
+    <ChapterWorkspace theme={<ThemePicker value={theme} onChange={setTheme}/>} admin={profile?.is_admin}>{children}</ChapterWorkspace>
     <QuickJump pages={[...pinned,...others]}/>
     {menu&&<ToolIndex onClose={()=>setMenu(false)} extra={[...pinned,...others].map(p=>[p.href,p.label])}/>}
   </div>
@@ -248,7 +244,7 @@ function SignIn({ sb }) {
   }
 
   return (
-    <div className="auth">
+    <div className="auth a9-auth">
       <div className="auth-art" aria-hidden="true">
         <div className="auth-art-inner">
           <p className="auth-kicker">
@@ -257,7 +253,7 @@ function SignIn({ sb }) {
           <p className="auth-line">Your stories.<br/><em>Your world.</em></p>
         </div>
       </div>
-      <form className="auth-card" onSubmit={submit}>
+      <form className="auth-card" onSubmit={submit}><AppearanceSwitch/>
         <h1 className="h-page">{mode === 'signin' ? 'Sign in' : mode === 'reset' ? 'Reset your password' : 'Create your vault'}</h1>
         <p className="muted">{mode === 'reset' ? 'Enter your email and we’ll send you a link to choose a new password.' : 'Movies, series, anime and dramas from every country, tracked down to the episode.'}</p>
         <label className="field">
@@ -341,4 +337,5 @@ function SetupNeeded() {
     </div>
   );
 }
+
 

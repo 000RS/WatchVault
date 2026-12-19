@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { extractFromText, readFile } from '@/lib/extract';
@@ -223,7 +225,7 @@ export default function ImportPage() {
     const sureShown = showAll ? groups.sure : groups.sure.slice(0, 40);
     return (
       <>
-        <header className="page-head">
+        <ChapterHeading>
           <div className="head-text">
             <h1 className="h-page">Check your import</h1>
             <p className="lede">
@@ -240,7 +242,7 @@ export default function ImportPage() {
               Add {chosen.length} {chosen.length === 1 ? 'title' : 'titles'}
             </button>
           </div>
-        </header>
+        </ChapterHeading>
 
         <div className="group">
           <div className="group-row">
@@ -328,7 +330,7 @@ export default function ImportPage() {
   // Input
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Import &amp; export</h1>
           <p className="lede">Bring in any list you keep. Titles are matched in seconds, typos included, and you check everything before it is added.</p>
@@ -339,7 +341,7 @@ export default function ImportPage() {
           </button>
         )}
         {exporting && <ExportSheet open entries={entries} onClose={() => setExporting(false)} />}
-      </header>
+      </ChapterHeading>
 
       {error && <p className="notice error">{error}</p>}
 
@@ -470,3 +472,4 @@ function ReviewRow({ r, lookup, skipExisting, defaultStatus, onChange, ask = fal
     </div>
   );
 }
+

@@ -134,7 +134,8 @@ export function toCsvText(rows) {
   if (!rows.length) return '';
   const cols = Object.keys(rows[0]);
   const esc = (v) => {
-    const s = v == null ? '' : String(v);
+    let s = v == null ? '' : String(v);
+    if(typeof v!=='number' && /^[\s]*[=+@-]/.test(s))s="'"+s;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   // The byte-order mark makes Excel read accents and non-Latin titles correctly.
@@ -283,3 +284,4 @@ export async function exportList(entries, { format, title, full = true, notes = 
   save(blob, name);
   return name;
 }
+

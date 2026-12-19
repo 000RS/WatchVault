@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,6 +27,7 @@ import {
 import { DECADES, MOVIE_GENRES, TV_GENRES, genreIdsFor, isScreen, languageName } from '@/lib/categories';
 import { useEntries, hiddenCategories, restoreScroll, viewMemory } from '@/lib/store';
 import { tasteGenreIds, tasteProfile } from '@/lib/taste';
+import { buildRecommendationCandidates } from '@/lib/recommend.mjs';
 import Shelf from '@/components/Shelf';
 import { TitleTile } from '@/components/Tiles';
 import { Icon } from '@/components/Icons';
@@ -162,11 +165,11 @@ export default function ExplorePage() {
   if (searching)
     return (
       <>
-        <header className="page-head">
+        <ChapterHeading>
           <div className="head-text">
             <h1 className="h-page">Explore</h1>
           </div>
-        </header>
+        </ChapterHeading>
         {searchBar}
         {peek}
         <div className="page-enter" data-explore="search" style={{ gap: 'inherit' }}>
@@ -177,11 +180,11 @@ export default function ExplorePage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Explore</h1>
         </div>
-      </header>
+      </ChapterHeading>
       {searchBar}
       {peek}
       <div className="explore-nav">
@@ -276,7 +279,7 @@ function buildPlan(entries, hidden, round, services = []) {
   const year = new Date().getFullYear();
   const list = (media) => (d) => (d.results || []).map((r) => normalizeTmdb(r, media)).filter((i) => i.poster && ok(i));
   // Every row is shuffled too, so even the same row opens on different titles.
-  const row = (o) => ({ ...o, load: () => o.load().then(shuffle) });
+  const row = (o) => ({ ...o, load: () => o.load().then(items => /^(top|seed|g|c|l)/.test(o.key) && !['fresh','surging','streaming'].includes(o.key) ? buildRecommendationCandidates(entries,items,{hidden:[...hidden],limit:36}) : shuffle(items)) });
   const rows = [];
 
   // Fresh this week: new films and series people are watching now
@@ -824,3 +827,4 @@ function New() {
   const [shelves] = useState(newShelves);
   return shelves.filter((s) => !hidden.has(s.category)).map((s) => <Shelf key={s.id} title={s.title} load={s.load} />);
 }
+

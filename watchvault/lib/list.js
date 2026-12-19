@@ -128,20 +128,21 @@ export function progressFor(t, { status, episodes, seasons, season, episode, pct
   };
 }
 
-async function client() {
+async function client(expectedOwner) {
   const sb = getSupabase();
   if (!sb) throw new Error('The database is not connected.');
   const { data } = await sb.auth.getSession();
   const userId = data.session?.user?.id;
   if (!userId) throw new Error('You are signed out. Sign in again to save changes.');
+  if(expectedOwner&&expectedOwner!==userId)throw new Error('Your account changed. Please try again.');
   return { sb, userId };
 }
 
-export async function fetchList() {
-  const { sb } = await client();
+export async function fetchList(expectedOwner) {
+  const { sb,userId } = await client(expectedOwner);
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('entries').select('*').order('updated_at', { ascending: false }).range(from, from + 999);
+    const { data, error } = await sb.from('entries').select('*').eq('user_id',userId).order('updated_at', { ascending: false }).range(from, from + 999);
     if (error) throw new Error(error.message);
     rows.push(...data);
     if (data.length < 1000) break;
@@ -151,21 +152,21 @@ export async function fetchList() {
   if (legacy.length) {
     const groups = new Map();
     for (const r of legacy) groups.set(LEGACY_STATUS[r.status], [...(groups.get(LEGACY_STATUS[r.status]) || []), r.id]);
-    for (const [status, ids] of groups) for (let i = 0; i < ids.length; i += 200) sb.from('entries').update({ status }).in('id', ids.slice(i, i + 200)).then(() => {}, () => {});
+    for (const [status, ids] of groups) for (let i = 0; i < ids.length; i += 200) sb.from('entries').update({ status }).eq('user_id',userId).in('id', ids.slice(i, i + 200)).then(() => {}, () => {});
     for (const r of legacy) r.status = LEGACY_STATUS[r.status];
   }
   return rows;
 }
 
-export async function insertOrUpdate(row) {
-  const { sb, userId } = await client();
+export async function insertOrUpdate(row,expectedOwner) {
+  const { sb, userId } = await client(expectedOwner);
   const { data, error } = await sb.from('entries').upsert(await fitSchema({ ...row, user_id: userId }), { onConflict: CONFLICT }).select().single();
   if (error) throw new Error(friendly(error));
   return data;
 }
 
-export async function insertMany(rows) {
-  const { sb, userId } = await client();
+export async function insertMany(rows,expectedOwner) {
+  const { sb, userId } = await client(expectedOwner);
   const saved = [];
   for (let i = 0; i < rows.length; i += 200) {
     const chunk = await Promise.all(rows.slice(i, i + 200).map((r) => fitSchema({ ...r, user_id: userId })));
@@ -176,23 +177,23 @@ export async function insertMany(rows) {
   return saved;
 }
 
-export async function patchRow(id, patch) {
-  const { sb } = await client();
-  const { data, error } = await sb.from('entries').update(await fitSchema(patch)).eq('id', id).select().single();
+export async function patchRow(id, patch,expectedOwner) {
+  const { sb,userId } = await client(expectedOwner);
+  const { data, error } = await sb.from('entries').update(await fitSchema(patch)).eq('user_id',userId).eq('id', id).select().single();
   if (error) throw new Error(friendly(error));
   return data;
 }
 
-export async function patchRows(ids, patch) {
-  const { sb } = await client();
-  const { data, error } = await sb.from('entries').update(await fitSchema(patch)).in('id', ids).select();
+export async function patchRows(ids, patch,expectedOwner) {
+  const { sb,userId } = await client(expectedOwner);
+  const { data, error } = await sb.from('entries').update(await fitSchema(patch)).eq('user_id',userId).in('id', ids).select();
   if (error) throw new Error(friendly(error));
   return data;
 }
 
-export async function deleteRows(ids) {
-  const { sb } = await client();
-  const { error } = await sb.from('entries').delete().in('id', ids);
+export async function deleteRows(ids,expectedOwner) {
+  const { sb,userId } = await client(expectedOwner);
+  const { error } = await sb.from('entries').delete().eq('user_id',userId).in('id', ids);
   if (error) throw new Error(friendly(error));
 }
 
@@ -210,8 +211,10 @@ export function toCsv(rows) {
   const cols = ['title', 'category', 'media_type', 'status', 'current_season', 'current_episode', 'episodes_watched', 'total_episodes', 'total_seasons', 'movie_progress_pct', 'rating', 'rewatch_count', 'year', 'origin_country', 'original_language', 'genres', 'tags', 'watched_from', 'watched_to', 'review', 'notes', 'source', 'source_id', 'updated_at'];
   const esc = (v) => {
     if (v === null || v === undefined) return '';
-    const s = Array.isArray(v) ? v.join(' ') : String(v);
+    let s = Array.isArray(v) ? v.join(' ') : String(v);
+    if(typeof v!=='number' && /^[\s]*[=+@-]/.test(s))s="'"+s;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
 }
+

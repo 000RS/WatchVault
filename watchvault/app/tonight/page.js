@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useState } from 'react';
 import { COMPANY, DOING, TIMES, kindWord, rouletteCandidates, tonightPicks } from '@/lib/tonight';
 import { MOODS } from '@/components/HomeExtras';
@@ -62,12 +64,12 @@ export default function TonightPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Tonight</h1>
           <p className="muted">Tell us the vibe. You get a few strong picks instead of endless scrolling: your own saved things first, then something new.</p>
         </div>
-      </header>
+      </ChapterHeading>
 
       <section className="panel stack" style={{ padding: 20 }}>
         <div className="stack-sm">
@@ -180,3 +182,4 @@ export default function TonightPage() {
     </>
   );
 }
+

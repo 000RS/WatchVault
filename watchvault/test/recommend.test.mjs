@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {identity,buildTasteModel,rankRecommendations} from '../lib/recommend.mjs';
+const base={source:'tmdb',media_type:'movie',category:'movies',year:2024};
+const loved={...base,source_id:'1',title:'Loved',status:'completed',genres:['Fantasy','Adventure'],rating:10,favourite:true,original_language:'en'};
+const disliked={...base,source_id:'2',title:'Disliked',status:'dropped',genres:['Horror'],rating:2};
+const fantasy={source:'tmdb',sourceId:'3',mediaType:'movie',category:'movies',title:'Fantasy title',genres:['Fantasy'],rating:8,voteCount:500};
+const horror={...fantasy,sourceId:'4',title:'Horror title',genres:['Horror']};
+const candidate=(id,extra={})=>({...fantasy,sourceId:String(id),title:'Title '+id,...extra});
+test('loved genres outweigh poor ratings and drops with familiarity preference',()=>{const r=rankRecommendations([horror,fantasy],[loved,disliked,{...loved,source_id:'11'},{...loved,source_id:'12'},{...loved,source_id:'13'}],{preference:'familiar'});assert.equal(r[0].item.sourceId,'3');assert.match(r[0].reason,/Fantasy/i)});
+test('exact media identity prevents collision and filters saved, hidden, skipped and dismissed',()=>{const same={...fantasy,sourceId:'1'}, tv={...same,mediaType:'tv',category:'series'};const ranked=rankRecommendations([same,tv,horror,candidate(5,{category:'anime'}),candidate(6)],[loved],{hidden:['anime'],swipes:[{source:'tmdb',media_type:'movie',source_id:'4',verdict:'skip'}],omitted:[identity(candidate(6))]});assert.deepEqual(ranked.map(x=>x.item),[tv])});
+test('anime twins are excluded when title and year agree',()=>{const a={...base,source:'anilist',source_id:'123',title:'Paper Sky',category:'anime',media_type:'anime'};const b={source:'tmdb',sourceId:'456',mediaType:'tv',category:'anime',title:'Paper Sky',year:2024,genres:['Fantasy']};assert.equal(rankRecommendations([b],[a]).length,0);assert.equal(rankRecommendations([{...b,year:2025}],[a]).length,1)});
+test('cold start shrinks thinly rated popularity, handles nulls and is deterministic',()=>{const thin=candidate(10,{rating:10,voteCount:1}),strong=candidate(11,{rating:8.7,voteCount:3000}),bad=candidate(12,{genres:null,rating:null});const r=rankRecommendations([thin,strong,bad],[]);assert.equal(r[0].item.sourceId,'11');assert.deepEqual(r,rankRecommendations([bad,strong,thin],[]));assert.equal(r[0].confidence,'Learning');assert.ok(r.every(x=>Number.isFinite(x.score)))});
+test('saved media can be ranked explicitly and candidate limit is enforced',()=>{const entries=[loved],r=rankRecommendations([loved,...Array.from({length:50},(_,i)=>candidate(i+20))],entries,{includeSaved:true,limit:5});assert.equal(r.length,5);assert.ok(r.every(x=>Number.isFinite(x.score)))});
+test('negative swipe signals do not become positive from seen votes',()=>{const m=buildTasteModel([],{swipes:[{verdict:'skip',genres:['Horror']},{verdict:'seen',genres:['Comedy']}]});assert.ok(m.g.get('horror')<0);assert.equal(m.g.get('comedy'),0)});

@@ -1,12 +1,13 @@
 {
   "name": "watchvault",
-  "version": "6.0.0",
+  "version": "9.0.0",
   "private": true,
   "description": "Personal tracker for anime, movies, series and world dramas, backed by live TMDB and AniList data.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test test/*.test.mjs"
   },
   "engines": {
     "node": ">=18.18"
@@ -20,6 +21,9 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "web-push": "^3.6.7",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }
