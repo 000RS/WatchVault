@@ -1,0 +1,177 @@
+/* R.S. / Storybook, phase 1.
+ * Keep existing controls/data flows. Scope artistic compositions to each route family.
+ * The cover is paper; the surrounding app remains dark for comfortable viewing.
+ */
+
+.frame {
+  --chapter-accent: #d9b879;
+  --chapter-wash: #29251a;
+  --chapter-rule: color-mix(in srgb, var(--chapter-accent) 44%, transparent);
+}
+.frame[data-chapter="vault"] { --chapter-accent: #b8d3ae; --chapter-wash: #263728; }
+.frame[data-chapter="explore"] { --chapter-accent: #efad78; --chapter-wash: #412e25; }
+.frame[data-chapter="diary"] { --chapter-accent: #e1afa1; --chapter-wash: #402b2b; }
+.frame[data-chapter="radar"] { --chapter-accent: #a9cbe5; --chapter-wash: #203545; }
+.frame[data-chapter="portrait"] { --chapter-accent: #cdc0ec; --chapter-wash: #332a46; }
+.frame[data-chapter="title"] { --chapter-accent: #e6c893; --chapter-wash: #403123; }
+.frame[data-chapter="social"] { --chapter-accent: #9ed4c7; --chapter-wash: #25413a; }
+
+.frame .main { max-width: calc(var(--side) + 1440px); }
+.frame .side-link.on { background: var(--chapter-accent); }
+.frame .side-link.on::after { background: var(--chapter-accent); }
+.frame .page-enter > .section > .h-section::before,
+.frame .page-enter > .section > .shelf-head .h-section::before,
+.frame .page-enter .shelf .shelf-head .h-section::before {
+  content: none;
+}
+.frame .page-enter > .section + .section::before {
+  height: 1px;
+  margin: -10px 0 6px;
+  background: linear-gradient(90deg, var(--chapter-rule), transparent);
+}
+.frame .page-head {
+  position: relative;
+  padding: clamp(22px, 4vw, 44px);
+  border: 1px solid var(--chapter-rule);
+  border-radius: 3px;
+  background: linear-gradient(115deg, var(--chapter-wash), var(--solid) 86%);
+}
+.frame .page-head .h-page { color: var(--chapter-accent); }
+.frame .page-head > .head-text { flex: 1 1 260px; }
+
+/* Cover spread. Existing showcase posters provide the illustration. */
+[data-chapter="home"] .vault-hero {
+  --fg: #292e26;
+  --fg-2: #42483b;
+  --muted: #565d4f;
+  --gold: #76542c;
+  --gold-hi: #69451e;
+  --sage: #475d4b;
+  --surface: rgb(77 68 46 / .07);
+  --surface-2: rgb(77 68 46 / .13);
+  --line: rgb(77 68 46 / .2);
+  --line-strong: rgb(77 68 46 / .43);
+  min-height: auto;
+  padding: clamp(22px, 4vw, 52px);
+  color: var(--fg);
+  background:
+    linear-gradient(90deg, transparent 49.5%, rgb(87 70 45 / .10) 50%, transparent 50.7%),
+    linear-gradient(110deg, #f4e8d0, #e6d4b4);
+  border: 1px solid #b99b68;
+  border-radius: 4px 12px 12px 4px;
+  box-shadow: 0 5px 0 -2px #b4a080, 0 9px 0 -4px #66563f, 0 22px 54px -28px #000;
+}
+[data-chapter="home"] .vault-hero .h-display { font-size: clamp(2.6rem, 5.4vw, 5.4rem); }
+[data-chapter="home"] .vault-hero .wall { height: clamp(280px, 33vw, 450px); }
+[data-chapter="home"] .vault-hero .wall-item .poster {
+  box-shadow: 0 0 0 3px #fff4df, 0 10px 30px -10px rgb(44 31 17 / .55);
+}
+[data-chapter="home"] .vault-facts {
+  padding-block: 15px;
+  border-block: 1px solid var(--line);
+  gap: 16px 24px;
+}
+[data-chapter="home"] .vault-hero .btn { white-space: normal; }
+[data-chapter="home"] .vault-hero .avatar { color: #2b3028; border-color: #827353; background: #d6c5a2; }
+[data-chapter="home"] .shelf-head .h-section { color: #e2d2b3; }
+
+/* Library index — a quiet working catalog, not a second cover. */
+[data-chapter="vault"] .page-head {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, rgb(184 211 174 / .055) 31px 32px),
+    linear-gradient(110deg, var(--chapter-wash), var(--solid));
+  border-left: 5px solid var(--chapter-accent);
+}
+[data-chapter="vault"] .main .toolbar {
+  border-block: 1px solid var(--chapter-rule);
+  padding-block: 12px;
+}
+[data-chapter="vault"] .grid-posters { gap: 30px 22px; }
+[data-chapter="vault"] .tile-link .poster { box-shadow: 0 0 0 2px #d4d6bc, var(--shadow-poster); }
+
+/* Discovery — warm editorial spreads with roomy art and a visible search. */
+[data-chapter="explore"] .page-head {
+  background: radial-gradient(ellipse at 90% 5%, rgb(239 173 120 / .17), transparent 55%),
+    linear-gradient(115deg, #442d21, var(--solid));
+  border-bottom: 4px solid var(--chapter-accent);
+}
+[data-chapter="explore"] .explore-nav {
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--chapter-rule);
+}
+[data-chapter="explore"] .main .shelf-head .h-section { color: var(--chapter-accent); }
+[data-chapter="explore"] .main .search-bar { border-color: var(--chapter-rule); }
+
+/* Diary — dated pages, miniature cover prints, ruled journal margins. */
+[data-chapter="diary"] .page-head {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 28px, rgb(225 175 161 / .07) 28px 29px),
+    linear-gradient(110deg, var(--chapter-wash), var(--solid));
+}
+[data-chapter="diary"] .cal-day {
+  margin-block: 0 10px;
+  padding: 20px 18px;
+  border: 1px solid var(--chapter-rule);
+  border-left: 4px solid var(--chapter-accent);
+  background: linear-gradient(120deg, rgb(225 175 161 / .08), transparent 70%);
+}
+[data-chapter="diary"] .cal-date {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--chapter-accent);
+}
+[data-chapter="diary"] .cal-item {
+  grid-template-columns: 54px minmax(0, 1fr);
+  border-radius: 2px;
+  padding: 12px;
+  background: rgb(225 175 161 / .045);
+}
+[data-chapter="diary"] .cal-item .poster-sm { width: 54px; }
+
+/* Radar — an observatory schedule, cooler and more technical. */
+[data-chapter="radar"] .page-head {
+  background:
+    repeating-radial-gradient(circle at 100% 50%, transparent 0 35px, rgb(169 203 229 / .12) 36px 37px, transparent 38px 69px),
+    linear-gradient(105deg, var(--chapter-wash), var(--solid));
+}
+[data-chapter="radar"] .cal-day { border-top-color: var(--chapter-rule); }
+[data-chapter="radar"] .cal-date { color: var(--chapter-accent); }
+[data-chapter="radar"] .cal-item { border-radius: 4px; }
+[data-chapter="radar"] .main .h-section { color: var(--chapter-accent); }
+
+/* Personal portrait — magazine-style typesetting, clean data. */
+[data-chapter="portrait"] .page-head {
+  background: radial-gradient(ellipse at 70% 0%, rgb(205 192 236 / .13), transparent 50%),
+    linear-gradient(120deg, var(--chapter-wash), var(--solid));
+}
+[data-chapter="portrait"] .main .dash-card { border-radius: 4px; border-top: 2px solid var(--chapter-rule); }
+[data-chapter="portrait"] .main .dash-card h3 { font-family: var(--display); font-size: 1.35rem; }
+[data-chapter="title"] .title-hero { padding-bottom: 26px; border-bottom: 1px solid var(--chapter-rule); }
+[data-chapter="title"] .title-hero .poster { box-shadow: 0 0 0 4px #e6d4b6, var(--shadow-poster); }
+
+@media (min-width: 901px) and (max-width: 1190px) {
+  [data-chapter="home"] .vault-hero { grid-template-columns: 1fr; gap: 24px; }
+  [data-chapter="home"] .vault-hero .wall { height: clamp(260px, 35vw, 390px); order: -1; }
+}
+@media (max-width: 900px) {
+  .frame .main { max-width: 100%; }
+  .frame .tab.on { background: var(--chapter-accent); }
+  .frame .page-head { padding: 20px; }
+  [data-chapter="home"] .vault-hero { background: linear-gradient(135deg, #f4e8d0, #e6d4b4); }
+  [data-chapter="home"] .vault-hero .wall { height: clamp(230px, 68vw, 380px); }
+}
+@media (max-width: 520px) {
+  [data-chapter="vault"] .grid-posters { gap: 24px 14px; }
+  [data-chapter="diary"] .cal-day { padding: 14px 10px; }
+  [data-chapter="diary"] .cal-items { grid-template-columns: minmax(0, 1fr); }
+  [data-chapter="home"] .vault-hero { padding: 18px; gap: 14px; }
+  [data-chapter="home"] .vault-hero .h-display { font-size: clamp(2.2rem, 9.4vw, 3.4rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .frame .page-enter, .frame .page-enter > *, .frame .grid-posters > *, .frame .wall-item {
+    animation: none !important;
+    transition: none !important;
+  }
+}

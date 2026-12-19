@@ -9,6 +9,8 @@ import { Icon } from './Icons';
 import QuickJump from './QuickJump';
 import { prefsOf } from '@/lib/prefs';
 import Toaster from './Toaster';
+import { ThemePicker, useStoryTheme } from './Storybook';
+import { AtlasHeader, ToolIndex } from './AtlasExperience';
 
 const AuthContext = createContext({ session: null, user: null });
 
@@ -61,11 +63,12 @@ export const PAGES = [
   { href: '/friends', label: 'Friends', icon: Icon.Users },
   { href: '/activity', label: 'History', icon: Icon.Clock },
   { href: '/doctor', label: 'Vault Doctor', icon: Icon.Doctor },
+  { href: '/chronicle', label: 'Chronicle', icon: Icon.Book },
   { href: '/import', label: 'Import & export', icon: Icon.Upload },
   { href: '/settings', label: 'Settings', icon: Icon.Settings, fixed: true },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message, fixed: true },
 ];
-export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/stats'];
+export const DEFAULT_PINNED = ['/', '/list', '/explore', '/add', '/calendar', '/diary', '/chronicle'];
 // Out of the menu unless you bring them back (Settings → Your menu)
 export const DEFAULT_HIDDEN = ['/tonight', '/together'];
 const ADMIN = { href: '/admin/feedback', label: 'Feedback inbox', icon: Icon.Inbox };
@@ -90,31 +93,35 @@ export default function AppShell({ children }) {
   const sb = getSupabase();
   const path = usePathname();
   const isPublic = path.startsWith('/u/');
+  const isPreview = path === '/preview';
   const [session, setSession] = useState(undefined);
   // Arrived from a "reset your password" email: ask for the new password before anything else.
   const [recovery, setRecovery] = useState(() => typeof window !== 'undefined' && /type=recovery|[?&]reset=1/.test(window.location.hash + window.location.search));
 
   useEffect(() => {
-    if (!sb) return;
+    if (!sb || isPreview) return;
     sb.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = sb.auth.onAuthStateChange((e, s) => {
       if (e === 'PASSWORD_RECOVERY') setRecovery(true);
       setSession(s);
     });
     return () => data.subscription.unsubscribe();
-  }, [sb]);
+  }, [sb, isPreview]);
 
   useEffect(() => {
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
 
   useEffect(() => {
+    if (isPreview) return;
     if (session?.user?.id) {
       initStore(session.user.id);
       startAutoSync();
     }
     if (session === null) clearStore();
-  }, [session]);
+  }, [session, isPreview]);
+
+  if (isPreview) return children;
 
   if (!sb)
     return (
@@ -171,77 +178,44 @@ export default function AppShell({ children }) {
   return (
     <AuthContext.Provider value={{ session, user: session.user }}>
       <Ambient />
-      <Frame>{children}</Frame>
+      {path === '/' ? children : <Frame>{children}</Frame>}
       <Toaster />
     </AuthContext.Provider>
   );
 }
 
+// Route-specific visual chapters share one navigation and component system.
+function chapterFor(path) {
+  const segment = path.split('/')[1];
+  if (!segment) return 'home';
+  const chapters = {
+    list: 'vault', lists: 'vault', top: 'vault', doctor: 'vault', import: 'vault',
+    explore: 'explore', search: 'explore', perfect: 'explore', person: 'explore', studio: 'explore',
+    diary: 'diary', activity: 'diary', calendar: 'radar', services: 'radar',
+    chronicle: 'portrait', stats: 'portrait', fingerprint: 'portrait', taste: 'portrait', wrapped: 'portrait', u: 'portrait',
+    title: 'title', collection: 'title', friends: 'social', together: 'social', blends: 'social', swipe: 'social',
+    tonight: 'explore', add: 'vault',
+  };
+  return chapters[segment] || 'utility';
+}
+
 function Frame({ children }) {
-  const path = usePathname();
-  const profile = useProfile();
-  const active = (href) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
-  const { pinned, others } = menuFor(profile);
-  const tabs = pinned.slice(0, 4);
-  const links = secondaryFor(profile);
-  const moreActive = links.some((l) => active(l.href)) || path === '/more';
-
-  return (
-    <div className="frame">
-      <aside className="sidebar" aria-label="Main">
-        <Link href="/" className="brand">
-          <BrandMark />
-          R.S.
-        </Link>
-        <button className="side-search" onClick={() => window.dispatchEvent(new Event('wv:quickjump'))}>
-          <Icon.Search width={16} height={16} />
-          <span>Quick find</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <nav className="side-nav">
-          {pinned.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
-              <l.icon />
-              <span>{l.label}</span>
-            </Link>
-          ))}
-          <div className="side-gap" />
-          {others.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
-              <l.icon />
-              <span>{l.label}</span>
-            </Link>
-          ))}
-        </nav>
-        {profile?.username && (
-          <Link href={`/u/${profile.username}`} className="side-profile">
-            <span className="avatar sm">{(profile.display_name || profile.username)[0].toUpperCase()}</span>
-            <span className="side-profile-name">{profile.display_name || `@${profile.username}`}</span>
-          </Link>
-        )}
-      </aside>
-
-      <main className="main">
-        <div className="page-enter" key={path}>
-          {children}
-        </div>
-      </main>
-
-      <QuickJump pages={[...pinned, ...others]} />
-      <nav className="tabbar" aria-label="Main">
-        {tabs.map((l) => (
-          <Link key={l.href} href={l.href} className={`tab ${active(l.href) ? 'on' : ''}`}>
-            <l.icon />
-            <span>{l.label}</span>
-          </Link>
-        ))}
-        <Link href="/more" className={`tab ${moreActive ? 'on' : ''}`}>
-          <Icon.User />
-          <span>You</span>
-        </Link>
-      </nav>
-    </div>
-  );
+  const path=usePathname();
+  const profile=useProfile();
+  const {user}=useAuth();
+  const [theme,setTheme]=useStoryTheme(user?.id||'guest');
+  const [menu,setMenu]=useState(false);
+  const {pinned,others}=menuFor(profile);
+  useEffect(()=>{setMenu(false)},[path]);
+  return <div className="frame a8-advanced" data-chapter={chapterFor(path)} data-rs-theme={theme}>
+    <AtlasHeader profile={profile} toolsOpen={menu} onTools={()=>setMenu(true)} onSearch={()=>window.dispatchEvent(new Event('wv:quickjump'))}/>
+    <main className="a8-advanced-body">
+      <div className="a8-advanced-header-note"><Link href="/">← Screening room</Link><ThemePicker value={theme} onChange={setTheme}/></div>
+      <div className="page-enter" key={path}>{children}</div>
+    </main>
+    <QuickJump pages={[...pinned,...others]}/>
+    {menu&&<ToolIndex onClose={()=>setMenu(false)} extra={[...pinned,...others].map(p=>[p.href,p.label])}/>}
+  </div>
 }
 
 
@@ -280,7 +254,7 @@ function SignIn({ sb }) {
           <p className="auth-kicker">
             <BrandMark /> R.S.
           </p>
-          <p className="auth-line">Every story you&apos;ve ever loved, kept beautifully.</p>
+          <p className="auth-line">Your stories.<br/><em>Your world.</em></p>
         </div>
       </div>
       <form className="auth-card" onSubmit={submit}>
@@ -308,6 +282,7 @@ function SignIn({ sb }) {
         <button className="btn primary full" disabled={busy}>
           {busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : mode === 'reset' ? 'Send reset link' : 'Create account'}
         </button>
+        <Link className="btn full" href="/preview">Explore the interactive sample</Link>
         <button type="button" className="btn ghost full" onClick={() => (setMode(mode === 'signin' ? 'signup' : 'signin'), setMessage(null))}>
           {mode === 'signin' ? 'New here? Create an account' : 'Back to sign in'}
         </button>
@@ -366,3 +341,4 @@ function SetupNeeded() {
     </div>
   );
 }
+
