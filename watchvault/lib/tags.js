@@ -9,6 +9,11 @@ import { isScreen } from './categories';
 
 /** The vocabulary: what people actually say they like in a story. `m` = words matched in raw tags. */
 export const TROPES = [
+  { id: 'action', label: 'Action and fights', m: ['action'], ani: [] },
+  { id: 'romance', label: 'Romance', m: ['romance', 'love story', 'love'], ani: [] },
+  { id: 'comedy', label: 'Comedy', m: ['comedy', 'sitcom'], ani: [] },
+  { id: 'thriller', label: 'Suspense and thrills', m: ['thriller', 'suspense'], ani: [] },
+  { id: 'horror', label: 'Horror', m: ['horror'], ani: [] },
   { id: 'revenge', label: 'Revenge', m: ['revenge', 'vengeance', 'avenger'], ani: ['Revenge'] },
   { id: 'underdog', label: 'Underdog rises', m: ['underdog', 'weak to strong', 'zero to hero', 'rags to riches'], ani: [] },
   { id: 'slowburn', label: 'Slow-burn romance', m: ['slow burn', 'slow-burn'], ani: [] },
@@ -129,8 +134,16 @@ export async function tagsFor(x) {
   return v;
 }
 
-/** Tags for many titles, six at a time. */
-export async function tagsForMany(list, onProgress = () => {}) {
+/**
+ * Story elements a title already carries without asking anyone: its genres (stored with every title you save).
+ * Weaker than real tags (0.5), but instant, so a fingerprint shows straight away.
+ */
+export function genreTropes(e) {
+  return toTropes((e.genres || []).map((g) => ({ name: g, rank: 50 })));
+}
+
+/** Tags for many titles, six at a time. `onEach(key, tags)` as each one arrives. */
+export async function tagsForMany(list, onProgress = () => {}, onEach = () => {}) {
   const out = new Map();
   let i = 0;
   let done = 0;
@@ -138,7 +151,9 @@ export async function tagsForMany(list, onProgress = () => {}) {
     Array.from({ length: Math.min(6, list.length) }, async () => {
       while (i < list.length) {
         const x = list[i++];
-        out.set(keyOf(x), await tagsFor(x));
+        const v = await tagsFor(x);
+        out.set(keyOf(x), v);
+        onEach(keyOf(x), v);
         onProgress(++done, list.length);
       }
     })
@@ -312,4 +327,65 @@ export async function matchFingerprint(fp, { media = 'tv', skip = () => false, .
     })
     .filter((r) => r.fit > 0)
     .sort((a, b) => b.fit - a.fit || (b.item.rating || 0) - (a.item.rating || 0));
+}
+
+/* ---------------- Your fingerprint, from everything you've watched ---------------- */
+
+export const entryKey = keyOf;
+
+/** Every film, series and anime you've watched (finished, watching or dropped), newest first. */
+export function watchedPool(entries, cap = 600) {
+  return (entries || [])
+    .filter((e) => isScreen(e) && ['completed', 'watching', 'dropped'].includes(e.status))
+    .sort((a, b) => String(b.watched_to || b.updated_at || '').localeCompare(String(a.watched_to || a.updated_at || '')))
+    .slice(0, cap);
+}
+
+/** How much a watched title says about you: finishing counts most, favourites and high ratings more, drops count against. */
+function weightOf(e) {
+  let w = e.status === 'completed' ? 1 : e.status === 'watching' ? 0.7 : -0.6;
+  if (e.favourite) w += 0.5;
+  if ((e.rewatch_count || 0) > 0) w += 0.4;
+  if (e.rating != null) w += e.rating >= 8 ? 0.5 : e.rating <= 5 ? -0.9 : 0;
+  return w;
+}
+
+/**
+ * Your fingerprint from what you've watched. Uses each title's story tags when they've been read, and its genres
+ * until then, so it appears at once and sharpens as tags arrive.
+ * → { fp, loved: [{ id, label, n, share, titles }], avoid: [...], counted }
+ */
+export function fingerprintFromWatched(pool, tagMap = new Map()) {
+  const acc = {};
+  let counted = 0;
+  for (const e of pool) {
+    const tags = tagMap.get(keyOf(e));
+    const tropes = { ...genreTropes(e), ...(tags?.tropes || {}) };
+    if (!Object.keys(tropes).length) continue;
+    counted += 1;
+    const w = weightOf(e);
+    for (const [id, strength] of Object.entries(tropes)) {
+      const a = (acc[id] ||= { id, label: TROPE[id].label, pos: 0, neg: 0, n: 0, titles: [] });
+      if (w > 0) {
+        a.pos += w * strength;
+        a.n += 1;
+        if (a.titles.length < 4 && !a.titles.includes(e.title)) a.titles.push(e.title);
+      } else a.neg += -w * strength;
+    }
+  }
+  const min = counted >= 15 ? 2 : 1;
+  const all = Object.values(acc).map((a) => ({ ...a, share: counted ? a.n / counted : 0 }));
+  const loved = all.filter((a) => a.n >= min && a.pos > 0).sort((a, b) => b.pos - a.pos);
+  // Put off by: elements that show up in your drops and low ratings far more than in what you finish
+  const lovedTop = new Set(loved.slice(0, 10).map((a) => a.id));
+  const avoid = all.filter((a) => !lovedTop.has(a.id) && a.neg > 0.8 && a.neg > a.pos).sort((a, b) => b.neg - a.neg);
+  if (!loved.length) return { fp: null, loved, avoid, counted };
+  const top = loved.slice(0, 10);
+  const max = top[0].pos;
+  return {
+    fp: { id: 'mine', name: 'Your fingerprint', w: Object.fromEntries(top.map((t) => [t.id, Math.max(0.12, t.pos / max)])), never: avoid.slice(0, 2).map((t) => t.id) },
+    loved,
+    avoid,
+    counted,
+  };
 }

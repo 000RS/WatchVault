@@ -1369,3 +1369,4 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .fp-slider input { accent-color: var(--gold); width: 100%; }
 .fp-teaser { display: grid; gap: 4px; padding: 18px 20px; color: var(--fg); }
 .fp-teaser:hover { border-color: var(--line-strong); }
+.fp-explain { display: grid; gap: 4px; }

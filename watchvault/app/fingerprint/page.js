@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEntries } from '@/lib/store';
 import { LANGUAGES } from '@/lib/catalog';
-import { PRESETS, TROPE, TROPES, fingerprintFromTaste, learnable, matchFingerprint, storyTaste, tagsForMany } from '@/lib/tags';
+import { PRESETS, TROPE, TROPES, cachedTags, entryKey, fingerprintFromWatched, matchFingerprint, tagsForMany, watchedPool } from '@/lib/tags';
 import { dubOf, whenDubsReady } from '@/lib/dubs';
 import { prefsOf, savePrefs } from '@/lib/prefs';
 import { TitleTile } from '@/components/Tiles';
@@ -27,20 +27,43 @@ export default function FingerprintPage() {
     if (TABS.some((x) => x.id === t)) setTab(t);
   }, []);
 
-  // Your fingerprint is learned from what you've rated, finished, dropped and favourited
-  const pool = useMemo(() => learnable(entries || []).slice(0, 150), [entries]);
-  const [tags, setTags] = useState(null);
+  // Your fingerprint comes from everything you've watched: genres at once, story tags as they're read
+  const pool = useMemo(() => watchedPool(entries || []), [entries]);
+  const [tags, setTags] = useState(() => new Map());
   const [progress, setProgress] = useState(null);
+  const [done, setDone] = useState(false);
   useEffect(() => {
     if (!pool.length) return;
+    setDone(false);
     let live = true;
-    tagsForMany(pool, (d, t) => live && t > 8 && setProgress({ d, t })).then((m) => live && (setTags(m), setProgress(null)));
+    const map = new Map();
+    for (const e of pool) {
+      const c = cachedTags(e);
+      if (c) map.set(entryKey(e), c);
+    }
+    setTags(new Map(map));
+    const todo = pool.filter((e) => !map.has(entryKey(e)) && (e.source === 'tmdb' || e.source === 'anilist'));
+    if (!todo.length) return setDone(true);
+    let pending = 0;
+    tagsForMany(
+      todo,
+      (d, t) => live && setProgress(d < t ? { d, t } : null),
+      (k, v) => {
+        map.set(k, v);
+        if (++pending >= 15 && live) (pending = 0), setTags(new Map(map));
+      }
+    ).then(() => live && (setTags(new Map(map)), setProgress(null), setDone(true)));
     return () => {
       live = false;
     };
   }, [pool.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const taste = useMemo(() => (tags ? storyTaste(pool, tags) : null), [tags, pool]);
-  const mine = useMemo(() => fingerprintFromTaste(taste), [taste]);
+  const result = useMemo(() => fingerprintFromWatched(pool, tags), [pool, tags]);
+  const mine = result.fp;
+  // What fits is worked out once early and once when every title has been read, not on every update
+  const stage = done ? 'final' : 'early';
+  const frozen = useRef({ stage: null, fp: null });
+  if (mine && frozen.current.stage !== stage && (stage === 'final' || !frozen.current.fp)) frozen.current = { stage, fp: mine };
+  const matchFp = frozen.current.fp;
   const saved = prefsOf(profile).fingerprints || [];
 
   return (
@@ -61,34 +84,37 @@ export default function FingerprintPage() {
 
       {tab === 'mine' && (
         <>
-          {!pool.length && <p className="notice">Rate a few things you&apos;ve finished, or drop what you didn&apos;t like, and your fingerprint appears here.</p>}
-          {pool.length > 0 && !taste && (
-            <div className="stack-sm">
-              <p className="muted small">Reading the story elements of {pool.length} titles{progress ? ` · ${progress.d} of ${progress.t}` : ''}. This happens once; after that it&apos;s instant.</p>
-              <div className="progressbar">
-                <i style={{ width: `${progress ? (progress.d / progress.t) * 100 : 8}%` }} />
-              </div>
-            </div>
-          )}
-          {taste && !mine && <p className="notice">Not enough to draw it yet. Rate more of what you finish and it fills in.</p>}
+          {!pool.length && <p className="notice">Mark a few films or series as Completed or Watching and your fingerprint appears here.</p>}
+          {pool.length > 0 && !mine && <p className="notice">Reading the story details of what you&apos;ve watched…</p>}
           {mine && (
             <>
               <FingerprintCard fp={mine} big>
-                {taste.loved.slice(0, 4).map((t) => (
-                  <p key={t.id} className="muted small fp-why">
-                    <b>{t.label}</b>: {t.titles.length ? `like ${t.titles.slice(0, 3).join(', ')}` : `${t.n} of your titles`}
-                  </p>
-                ))}
-                {taste.avoid.length > 0 && <p className="small">Puts you off: {taste.avoid.slice(0, 4).map((t) => t.label.toLowerCase()).join(', ')}</p>}
+                <p className="muted small fp-why">
+                  From {result.counted.toLocaleString()} {result.counted === 1 ? 'title' : 'titles'} you&apos;ve watched
+                  {progress ? ` · sharpening with story details: ${progress.d} of ${progress.t}` : ''}
+                </p>
+                {progress && (
+                  <div className="progressbar">
+                    <i style={{ width: `${(progress.d / progress.t) * 100}%` }} />
+                  </div>
+                )}
+                <div className="fp-explain">
+                  {result.loved.slice(0, 6).map((t) => (
+                    <p key={t.id} className="small fp-why">
+                      <b>{t.label}</b> <span className="muted">· in {t.n} of your titles, like {t.titles.slice(0, 3).join(', ')}</span>
+                    </p>
+                  ))}
+                </div>
+                {result.avoid.length > 0 && <p className="small">Shows up most in what you drop or rate low: {result.avoid.slice(0, 3).map((t) => t.label.toLowerCase()).join(', ')}</p>}
               </FingerprintCard>
-              <Matches fp={mine} />
+              {matchFp && <Matches key={frozen.current.stage} fp={matchFp} />}
             </>
           )}
         </>
       )}
 
-      {tab === 'explore' && <ExploreFingerprints mine={mine} saved={saved} profile={profile} />}
-      {tab === 'make' && <MakeFingerprint start={mine} saved={saved} profile={profile} onSaved={() => setTab('explore')} />}
+      {tab === 'explore' && <ExploreFingerprints mine={matchFp} saved={saved} profile={profile} />}
+      {tab === 'make' && <MakeFingerprint start={matchFp} saved={saved} profile={profile} onSaved={() => setTab('explore')} />}
     </>
   );
 }
