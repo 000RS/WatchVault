@@ -307,10 +307,17 @@ export function fitScore(fp, tropes = {}) {
  * Titles that match a fingerprint, best fit first: { item, fit, hits }.
  * opts: media ('tv'|'movie'|'anime'), skip(item) → true to leave out (e.g. already in your vault), plus findByTropes filters.
  */
-export async function matchFingerprint(fp, { media = 'tv', skip = () => false, ...filters } = {}) {
-  const must = Object.entries(fp.w || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => id);
+export async function matchFingerprint(fp, { media = 'tv', skip = () => false, page = 1, ...filters } = {}) {
+  // The three strongest elements find candidates; page 1 also tries the top one alone, so there's always plenty
+  const ranked = Object.entries(fp.w || {}).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const must = ranked.slice(0, 3);
   if (!must.length) return [];
-  const pages = await Promise.all([1, 2].map((page) => findByTropes({ ...filters, must, never: fp.never || [], media, page }).catch(() => [])));
+  const asks = [
+    { must, page: page * 2 - 1 },
+    { must, page: page * 2 },
+    { must: [ranked[(page - 1) % ranked.length]], page },
+  ];
+  const pages = await Promise.all(asks.map((a) => findByTropes({ ...filters, must: a.must, never: fp.never || [], media, page: a.page }).catch(() => [])));
   const seen = new Set();
   const items = pages.flat().filter((i) => {
     const k = `${i.mediaType}:${i.sourceId}`;
@@ -318,9 +325,9 @@ export async function matchFingerprint(fp, { media = 'tv', skip = () => false, .
     seen.add(k);
     return true;
   });
-  const tags = media === 'anime' ? null : await tagsForMany(items.slice(0, 36));
+  const tags = media === 'anime' ? null : await tagsForMany(items.slice(0, 60));
   return items
-    .slice(0, 36)
+    .slice(0, 60)
     .map((i) => {
       const tropes = i.tropes || tags?.get(`${i.source}:${i.mediaType}:${i.sourceId}`)?.tropes || {};
       return { item: i, fit: fitScore(fp, tropes), hits: Object.keys(fp.w).filter((id) => tropes[id]) };

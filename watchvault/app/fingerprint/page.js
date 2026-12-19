@@ -8,6 +8,7 @@ import { dubOf, whenDubsReady } from '@/lib/dubs';
 import { prefsOf, savePrefs } from '@/lib/prefs';
 import { TitleTile } from '@/components/Tiles';
 import { toast } from '@/lib/toast';
+import AutoMore from '@/components/AutoMore';
 
 const TABS = [
   { id: 'mine', label: 'Your fingerprint' },
@@ -151,21 +152,40 @@ function Matches({ fp }) {
   const [media, setMedia] = useState('tv');
   const [opt, setOpt] = useState({ language: '', ended: false, dub: false, gems: false, minRating: '' });
   const [res, setRes] = useState(null);
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [end, setEnd] = useState(false);
   const key = JSON.stringify([fp.w, fp.never, media, opt]);
-  useEffect(() => {
-    let live = true;
-    setRes(null);
-    (async () => {
-      let r = await matchFingerprint(fp, { media, skip: (i) => Boolean(lookup(i)), ...opt });
+  const live = useRef(0);
+  async function load(p) {
+    const id = live.current;
+    setBusy(true);
+    try {
+      let r = await matchFingerprint(fp, { media, page: p, skip: (i) => Boolean(lookup(i)), ...opt });
       if (media === 'anime' && opt.dub) {
         await whenDubsReady(r.map((x) => x.item));
         r = r.filter((x) => ['dub', 'partial'].includes(dubOf(x.item)));
       }
-      if (live) setRes(r);
-    })().catch(() => live && setRes([]));
-    return () => {
-      live = false;
-    };
+      if (id !== live.current) return;
+      setRes((old) => {
+        const have = new Set((p === 1 ? [] : old || []).map((x) => `${x.item.mediaType}:${x.item.sourceId}`));
+        const fresh = r.filter((x) => !have.has(`${x.item.mediaType}:${x.item.sourceId}`));
+        if (p > 1 && !fresh.length) setEnd(true);
+        return [...(p === 1 ? [] : old || []), ...fresh];
+      });
+      setPage(p);
+      if (p >= 12) setEnd(true);
+    } catch {
+      if (id === live.current) (setRes((o) => o || []), setEnd(true));
+    } finally {
+      if (id === live.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    live.current += 1;
+    setRes(null);
+    setEnd(false);
+    load(1);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => setOpt({ ...opt, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
@@ -239,6 +259,7 @@ function Matches({ fp }) {
           ))}
         </div>
       )}
+      <AutoMore active={Boolean(res?.length) && !end} busy={busy} onMore={() => load(page + 1)} />
     </section>
   );
 }

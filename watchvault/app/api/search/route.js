@@ -18,7 +18,8 @@ export async function GET(request) {
   const country = (sp.get('country') || '').toUpperCase();
   if (q.length < 1) return Response.json({ items: [], people: [] });
 
-  const path = type === 'movie' ? 'search/movie' : type === 'tv' || type === 'anime' ? 'search/tv' : 'search/multi';
+  // Anime covers series and films, so it searches both (search/multi) and keeps only anime below
+  const path = type === 'movie' ? 'search/movie' : type === 'tv' ? 'search/tv' : 'search/multi';
   const variants = [q, ...spellingVariants(q)];
   try {
     const first = await tmdbServer(path, { query: q, include_adult: 'false' });

@@ -69,14 +69,16 @@ export const PAGES = [
   { href: '/settings', label: 'Settings', icon: Icon.Settings, fixed: true },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message, fixed: true },
 ];
-export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/tonight', '/stats'];
+export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/stats'];
+// Out of the menu unless you bring them back (Settings → Your menu)
+export const DEFAULT_HIDDEN = ['/tonight', '/together'];
 const ADMIN = { href: '/admin/feedback', label: 'Feedback inbox', icon: Icon.Inbox };
 
 /** { pinned, others } for this person's menu. */
 export function menuFor(profile) {
   const m = prefsOf(profile).menu || {};
   const byHref = new Map(PAGES.map((p) => [p.href, p]));
-  const hidden = new Set((m.hidden || []).filter((h) => !byHref.get(h)?.fixed));
+  const hidden = new Set((m.hidden || DEFAULT_HIDDEN).filter((h) => !byHref.get(h)?.fixed));
   const pinnedHrefs = ['/', ...(m.pinned || DEFAULT_PINNED).filter((h) => h !== '/' && byHref.has(h) && !hidden.has(h))];
   const pinned = pinnedHrefs.map((h) => byHref.get(h));
   const others = PAGES.filter((p) => !pinnedHrefs.includes(p.href) && !hidden.has(p.href));

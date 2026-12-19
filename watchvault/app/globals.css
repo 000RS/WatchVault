@@ -1370,3 +1370,8 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .fp-teaser { display: grid; gap: 4px; padding: 18px 20px; color: var(--fg); }
 .fp-teaser:hover { border-color: var(--line-strong); }
 .fp-explain { display: grid; gap: 4px; }
+.auto-more { min-height: 48px; display: grid; place-items: center; }
+.auto-more-dots { display: inline-flex; gap: 6px; }
+.auto-more-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dot-bounce 1s ease-in-out infinite; }
+.auto-more-dots i:nth-child(2) { animation-delay: .15s; } .auto-more-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot-bounce { 50% { transform: translateY(-6px); opacity: .5; } }

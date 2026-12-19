@@ -29,6 +29,7 @@ import Shelf from '@/components/Shelf';
 import { TitleTile } from '@/components/Tiles';
 import { Icon } from '@/components/Icons';
 import PeekBar from '@/components/PeekBar';
+import AutoMore from '@/components/AutoMore';
 import AskPanel, { useAiEnabled } from '@/components/Ask';
 import { SHELF_KINDS, trendingShelf } from '@/lib/shelves';
 import CustomAdd from '@/components/CustomAdd';
@@ -456,10 +457,16 @@ function Browse({ round = 0 }) {
       setError(null);
       try {
         const tasteGenres = f.sort === 'taste' && taste.current ? tasteGenreIds(taste.current, type.media, 3) : [];
-        const r = await browseTitles({ ...f, provider: f.mine && myServices.length ? myServices : f.provider, year, decade, page, tasteGenres });
+        let r = await browseTitles({ ...f, provider: f.mine && myServices.length ? myServices : f.provider, year, decade, page, tasteGenres });
+        // A shuffled start can land past the last page of a small shelf (Pakistani, Thai…): start inside it instead
+        if (page === startPage && !r.items.length && r.totalPages && page > r.totalPages) {
+          page = 1 + (round % r.totalPages);
+          r = await browseTitles({ ...f, provider: f.mine && myServices.length ? myServices : f.provider, year, decade, page, tasteGenres });
+          r.restart = true;
+        }
         for (const i of r.items) if (lookupRef.current(i)) seenAtLoad.current.add(`${i.mediaType}:${i.sourceId}`);
         setGrid((g) => {
-          const next = { items: page === startPage ? r.items : g.items.concat(r.items), page, total: r.totalPages };
+          const next = { items: page === startPage || r.restart ? r.items : g.items.concat(r.items), page, total: r.totalPages };
           gridCache.set(key, next);
           return next;
         });
@@ -490,7 +497,7 @@ function Browse({ round = 0 }) {
     (i, idx, arr) => arr.findIndex((x) => x.sourceId === i.sourceId && x.mediaType === i.mediaType) === idx && (!hideSeen || !seenAtLoad.current.has(`${i.mediaType}:${i.sourceId}`))
   );
   useEffect(() => {
-    if (!busy && hideSeen && grid.page >= startPage && grid.page < grid.total && grid.page < startPage + 8 && shown.length < 12) load(grid.page + 1);
+    if (!busy && hideSeen && grid.page > 0 && grid.page < grid.total && grid.page < startPage + 10 && shown.length < 18) load(grid.page + 1);
   }, [busy, hideSeen, grid.page, grid.total, shown.length, load, startPage]);
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value, ...(k === 'typeId' ? { genre: '', provider: '' } : {}) }));
@@ -628,13 +635,7 @@ function Browse({ round = 0 }) {
         {busy && Array.from({ length: 12 }, (_, i) => <div key={`s${i}`} className="skeleton" />)}
       </div>
 
-      {!busy && grid.page < grid.total && shown.length > 0 && (
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <button className="btn" onClick={() => load(grid.page + 1)}>
-            Show more
-          </button>
-        </div>
-      )}
+      <AutoMore active={grid.page > 0 && grid.page < grid.total && shown.length > 0} busy={busy} onMore={() => load(grid.page + 1)} />
       {!busy && !shown.length && !error && <p className="muted">Nothing new here. Try Shuffle, another year, or fewer filters.</p>}
     </>
   );
