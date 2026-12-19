@@ -11,47 +11,30 @@ import { ListsField } from './EntryExtras';
 import { CATEGORY_LABEL, CATEGORY_SHORT, audioLabel, completionPct, isScreen, kindInfo, kindOf, progressLabel, statusLabel, statusesFor } from '@/lib/categories';
 import { itemByline } from '@/lib/shelves';
 import { ItemLinks } from './ItemLinks';
-import { getTitleFull } from '@/lib/catalog';
+import { getTitleFull, moreLike, runSpan } from '@/lib/catalog';
 import { addTitle, entryHref, itemHref } from '@/lib/actions';
 import { toast } from '@/lib/toast';
 import { useEntries } from '@/lib/store';
 import { tilt } from './tilt';
 import { DUB_LABEL, useDub } from '@/lib/dubs';
+import Shelf from './Shelf';
 
-const ADD_OPTIONS = [
-  { status: 'completed', label: 'Watched it', primary: true },
-  { status: 'completed', label: 'Watched today', hint: 'logs it in your diary', today: true },
-  { status: 'completed', label: 'Saw it in a cinema', hint: 'counts as watched', cinema: true, movieOnly: true },
-  { status: 'watching', label: 'Watched half', pct: 50, movieOnly: true },
-  { status: 'watching', label: 'Watching now' },
-  { status: 'plan', label: 'Plan to watch' },
-  { status: 'dropped', label: 'Dropped it', hint: 'stopped, not going back' },
-  { status: 'clips', label: 'Seen clips', hint: 'reels, TikTok' },
-];
-
-/** Add buttons in the words of the kind: "Read it", "Been there", "Want to play". */
+/** One button per status, in the words of the kind: Completed / Watching / Plan to watch / Dropped (Read, Playing, Been there…). */
 function optionsFor(item) {
-  if (isScreen(item)) return ADD_OPTIONS;
-  const k = kindOf(item);
-  const sts = statusesFor(item);
-  const today = { book: 'Finished today', manga: 'Read today', game: 'Finished today', music: 'Listened today', podcast: 'Listened today', place: 'Been today', event: 'Went today', travel: 'Back from it', custom: 'Done today' }[k];
-  const out = [];
-  for (const st of sts) {
-    out.push({ status: st.id, label: st.label, primary: st.id === 'completed' });
-    if (st.id === 'completed' && today) out.push({ status: 'completed', label: today, hint: 'logs it in your diary', today: true });
-  }
-  return out;
+  const order = ['completed', 'watching', 'plan', 'dropped', 'clips'];
+  return statusesFor(item)
+    .slice()
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    .map((st) => ({ status: st.id, label: st.label, primary: st.id === 'completed' }));
 }
 
 export function AddOptions({ item, onAdded }) {
   const [busy, setBusy] = useState(false);
-  const isMovie = item.mediaType === 'movie';
   async function add(o) {
     setBusy(true);
     try {
-      const today = new Date().toISOString().slice(0, 10);
-      await addTitle(item, o.status, o.pct != null ? { pct: o.pct } : o.today ? { fields: { watched_from: today, watched_to: today } } : o.cinema ? { fields: { meta: { ...(item.meta || {}), cinema: true } } } : {});
-      toast(`${item.title}: ${o.pct === 50 ? 'half watched' : o.cinema ? 'seen in a cinema' : statusLabel(item, o.status).toLowerCase()}`);
+      await addTitle(item, o.status);
+      toast(`${item.title}: ${statusLabel(item, o.status).toLowerCase()}`);
       onAdded?.();
     } catch {
       /* addTitle already showed the error */
@@ -61,10 +44,9 @@ export function AddOptions({ item, onAdded }) {
   }
   return (
     <div className="add-grid">
-      {optionsFor(item).filter((o) => (!o.movieOnly || isMovie) && (!o.showOnly || !isMovie)).map((o) => (
-        <button key={o.label} className={`btn ${o.primary ? 'primary' : ''}`} disabled={busy} onClick={() => add(o)}>
+      {optionsFor(item).map((o) => (
+        <button key={o.status} className={`btn ${o.primary ? 'primary' : ''} st-btn st-${o.status}`} disabled={busy} onClick={() => add(o)}>
           {o.label}
-          {o.hint && <small>{o.hint}</small>}
         </button>
       ))}
     </div>
@@ -101,8 +83,9 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
   const name = t?.title || entry?.title || '';
   const byline = !screen ? itemByline(t?.meta ? t : { ...t, meta: entry?.meta, year: entry?.year }) : null;
   const facts = [
-    byline || t?.year || entry?.year,
+    byline || (runSpan(t) ? null : t?.year || entry?.year),
     CATEGORY_LABEL[entry?.category || t?.category],
+    runSpan(t),
     t?.mediaType === 'movie' ? (t?.runtime ? `${t.runtime} min` : null) : t?.totalSeasons ? `${t.totalSeasons} ${t.totalSeasons === 1 ? 'season' : 'seasons'}` : null,
     t?.rating ? `${Number(t.rating).toFixed(1)}${t.source === 'tmdb' ? ' on TMDB' : '/10'}` : null,
   ].filter(Boolean);
@@ -140,15 +123,15 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
         </div>
       </div>
 
+      {!entry && t && <AddOptions item={t} />}
+
       <Overview text={t?.overview} loading={!full && !t?.overview} />
 
-      {entry ? (
+      {entry && (
         <div className="panel" style={{ padding: 18 }}>
           <EntryEditor entry={entry} compact onRemoved={() => {}} />
         </div>
-      ) : t ? (
-        <AddOptions item={t} />
-      ) : null}
+      )}
 
       {t && t.sourceId && <ListsField title={t} />}
 
@@ -159,8 +142,15 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
         </div>
       )}
       {full && <Credits full={full} onNavigate={onClose} />}
+      {screen && (full?.title || t) && <MoreLike title={full?.title || t} />}
     </Sheet>
   );
+}
+
+/** "More like this" at the end of a title, leaving out what's already in your vault. */
+export function MoreLike({ title }) {
+  const key = `${title.source}:${title.mediaType}:${title.sourceId}`;
+  return <Shelf key={key} title="More like this" subtitle="Similar titles you haven't saved yet" load={() => moreLike(title)} hideAdded />;
 }
 
 function Overview({ text, loading }) {

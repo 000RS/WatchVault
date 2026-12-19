@@ -7,6 +7,7 @@ import { getSupabase, supabaseUrl } from '@/lib/supabase';
 import { clearStore, initStore, useProfile, startAutoSync } from '@/lib/store';
 import { Icon } from './Icons';
 import QuickJump from './QuickJump';
+import { prefsOf } from '@/lib/prefs';
 import Toaster from './Toaster';
 
 const AuthContext = createContext({ session: null, user: null });
@@ -42,32 +43,50 @@ export function BrandMark() {
 }
 export const useAuth = () => useContext(AuthContext);
 
-const PRIMARY = [
-  { href: '/', label: 'Home', icon: Icon.Home },
+// Every page that can sit in the menu. Pinned ones lead the sidebar and fill the phone's tab bar;
+// the rest follow (or sit under You on a phone). People choose and order them in Settings → Your menu.
+export const PAGES = [
+  { href: '/', label: 'Home', icon: Icon.Home, fixed: true },
   { href: '/list', label: 'My Vault', icon: Icon.List },
   { href: '/explore', label: 'Explore', icon: Icon.Compass },
+  { href: '/fingerprint', label: 'Fingerprint', icon: Icon.Fingerprint },
+  { href: '/add', label: 'Add', icon: Icon.Plus },
   { href: '/swipe', label: 'Swipe', icon: Icon.Flame },
-  { href: '/tonight', label: 'Tonight', icon: Icon.Moon, desktopOnly: true },
-  { href: '/stats', label: 'Stats', icon: Icon.Chart, desktopOnly: true },
-];
-const SECONDARY = [
-  { href: '/tonight', label: 'Tonight', icon: Icon.Moon, mobileOnly: true },
-  { href: '/stats', label: 'Stats', icon: Icon.Chart, mobileOnly: true },
+  { href: '/tonight', label: 'Tonight', icon: Icon.Moon },
+  { href: '/stats', label: 'Stats', icon: Icon.Chart },
   { href: '/taste', label: 'Taste', icon: Icon.Dna },
   { href: '/together', label: 'Together', icon: Icon.Blend },
   { href: '/wrapped', label: 'Wrapped', icon: Icon.Spark },
   { href: '/diary', label: 'Diary', icon: Icon.Book },
-  { href: '/calendar', label: 'Calendar', icon: Icon.Calendar },
+  { href: '/calendar', label: 'Release radar', icon: Icon.Radar },
+  { href: '/services', label: 'My services', icon: Icon.Tv },
   { href: '/lists', label: 'Lists', icon: Icon.Stack },
   { href: '/top', label: 'Top lists', icon: Icon.Trophy },
   { href: '/friends', label: 'Friends', icon: Icon.Users },
   { href: '/activity', label: 'History', icon: Icon.Clock },
+  { href: '/doctor', label: 'Vault Doctor', icon: Icon.Doctor },
   { href: '/import', label: 'Import & export', icon: Icon.Upload },
-  { href: '/settings', label: 'Settings', icon: Icon.Settings },
-  { href: '/feedback', label: 'Feedback', icon: Icon.Message },
+  { href: '/settings', label: 'Settings', icon: Icon.Settings, fixed: true },
+  { href: '/feedback', label: 'Feedback', icon: Icon.Message, fixed: true },
 ];
+export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/tonight', '/stats'];
 const ADMIN = { href: '/admin/feedback', label: 'Feedback inbox', icon: Icon.Inbox };
-export const secondaryFor = (profile) => (profile?.is_admin ? [...SECONDARY, ADMIN] : SECONDARY);
+
+/** { pinned, others } for this person's menu. */
+export function menuFor(profile) {
+  const m = prefsOf(profile).menu || {};
+  const byHref = new Map(PAGES.map((p) => [p.href, p]));
+  const hidden = new Set((m.hidden || []).filter((h) => !byHref.get(h)?.fixed));
+  const pinnedHrefs = ['/', ...(m.pinned || DEFAULT_PINNED).filter((h) => h !== '/' && byHref.has(h) && !hidden.has(h))];
+  const pinned = pinnedHrefs.map((h) => byHref.get(h));
+  const others = PAGES.filter((p) => !pinnedHrefs.includes(p.href) && !hidden.has(p.href));
+  if (profile?.is_admin) others.push(ADMIN);
+  return { pinned, others };
+}
+export const secondaryFor = (profile) => {
+  const { pinned, others } = menuFor(profile);
+  return [...pinned.slice(4), ...others];
+};
 
 export default function AppShell({ children }) {
   const sb = getSupabase();
@@ -164,6 +183,8 @@ function Frame({ children }) {
   const path = usePathname();
   const profile = useProfile();
   const active = (href) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+  const { pinned, others } = menuFor(profile);
+  const tabs = pinned.slice(0, 4);
   const links = secondaryFor(profile);
   const moreActive = links.some((l) => active(l.href)) || path === '/more';
 
@@ -180,14 +201,14 @@ function Frame({ children }) {
           <kbd>Ctrl K</kbd>
         </button>
         <nav className="side-nav">
-          {PRIMARY.map((l) => (
+          {pinned.map((l) => (
             <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
               <l.icon />
               <span>{l.label}</span>
             </Link>
           ))}
           <div className="side-gap" />
-          {links.filter((l) => !l.mobileOnly).map((l) => (
+          {others.map((l) => (
             <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
               <l.icon />
               <span>{l.label}</span>
@@ -208,9 +229,9 @@ function Frame({ children }) {
         </div>
       </main>
 
-      <QuickJump pages={[...PRIMARY.filter((l) => !l.mobileOnly), ...links.filter((l) => !l.desktopOnly && !PRIMARY.some((p) => p.href === l.href))]} />
+      <QuickJump pages={[...pinned, ...others]} />
       <nav className="tabbar" aria-label="Main">
-        {PRIMARY.filter((l) => !l.desktopOnly).map((l) => (
+        {tabs.map((l) => (
           <Link key={l.href} href={l.href} className={`tab ${active(l.href) ? 'on' : ''}`}>
             <l.icon />
             <span>{l.label}</span>
@@ -225,7 +246,6 @@ function Frame({ children }) {
   );
 }
 
-export { SECONDARY };
 
 function SignIn({ sb }) {
   const [mode, setMode] = useState('signin');

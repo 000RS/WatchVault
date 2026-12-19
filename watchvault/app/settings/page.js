@@ -6,6 +6,7 @@ import { getSupabase } from '@/lib/supabase';
 import { saveProfile, useEntries } from '@/lib/store';
 import { CATEGORIES } from '@/lib/categories';
 import ExportSheet from '@/components/ExportSheet';
+import MenuSettings from '@/components/MenuSettings';
 import { NewPassword } from '@/components/AppShell';
 import { HOME_SECTIONS, withDefaults } from '@/components/Vault';
 import { Icon } from '@/components/Icons';
@@ -162,6 +163,8 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+
+      <MenuSettings />
 
       <section>
         <h2 className="group-title">Home page</h2>

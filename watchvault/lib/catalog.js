@@ -59,6 +59,8 @@ export function normalizeTmdb(r, typeHint) {
     voteCount: r.vote_count ?? null,
     rating: r.vote_average ?? null,
     airing: r.status || null,
+    // When a series ran: "2016–2021" once it has ended, "2019–" while it's still going
+    endYear: !isMovie && ['Ended', 'Canceled'].includes(r.status) ? yearOf(r.last_air_date) : null,
     nextEpisode: r.next_episode_to_air
       ? { date: r.next_episode_to_air.air_date, season: r.next_episode_to_air.season_number, episode: r.next_episode_to_air.episode_number }
       : null,
@@ -71,6 +73,7 @@ export function normalizeTmdb(r, typeHint) {
 export const ANI_FIELDS = `
   id idMal
   title { romaji english native }
+  endDate { year }
   synonyms
   coverImage { large }
   bannerImage
@@ -123,6 +126,7 @@ export function normalizeAni(m) {
     seasons: [],
     popularity: m.popularity ? m.popularity / 1000 : null,
     airing: ANI_STATUS[m.status] || m.status || null,
+    endYear: m.status === 'FINISHED' ? m.endDate?.year || null : null,
     nextEpisode: m.nextAiringEpisode
       ? { date: new Date(m.nextAiringEpisode.airingAt * 1000).toISOString().slice(0, 10), episode: m.nextAiringEpisode.episode }
       : null,
@@ -392,6 +396,75 @@ export async function getTitleFull(source, mediaType, id) {
 }
 const prov = (p) => ({ id: p.provider_id, name: p.provider_name, logo: img(p.logo_path, 'w92') });
 
+/**
+ * Where each title streams in your region (subscription, free or with ads), cached on this device for a week.
+ * Returns Map(key → [{ id, name, logo }]). `onProgress(done, total)` while it works.
+ */
+export async function streamingFor(entries, onProgress = () => {}) {
+  const KEY = 'wv:providers';
+  let cache = {};
+  try {
+    cache = JSON.parse(localStorage.getItem(KEY) || '{}');
+  } catch {
+    /* fresh */
+  }
+  const week = 7 * 864e5;
+  const out = new Map();
+  const todo = [];
+  for (const e of entries) {
+    if (e.source !== 'tmdb' || !['movie', 'tv'].includes(e.media_type)) continue;
+    const k = `${e.media_type}:${e.source_id}`;
+    if (cache[k] && Date.now() - cache[k].at < week) out.set(k, cache[k].p);
+    else todo.push([k, e]);
+  }
+  let done = 0;
+  onProgress(0, todo.length);
+  let next = 0;
+  async function worker() {
+    while (next < todo.length) {
+      const [k, e] = todo[next++];
+      try {
+        const d = await tmdb(`${e.media_type}/${e.source_id}/watch/providers`);
+        const wp = d.results?.[REGION] || {};
+        const p = (wp.flatrate || []).concat(wp.free || [], wp.ads || []).map(prov);
+        out.set(k, p);
+        cache[k] = { at: Date.now(), p };
+      } catch {
+        out.set(k, []);
+      }
+      onProgress(++done, todo.length);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(cache));
+  } catch {
+    /* storage full or blocked */
+  }
+  return out;
+}
+
+/** Titles like this one, for the bottom of a title's page: TMDB's own for films and series, AniList fans' picks for anime. */
+export async function moreLike(t) {
+  if (!t) return [];
+  if (t.source === 'anilist') {
+    const d = await anilist(`query ($id: Int) { Media(id: $id) { recommendations(sort: RATING_DESC, perPage: 16) { nodes { mediaRecommendation { ${ANI_FIELDS} } } } } }`, { id: Number(t.sourceId) });
+    return (d.Media?.recommendations?.nodes || []).map((n) => n.mediaRecommendation).filter(Boolean).map(normalizeAni).filter((i) => i.poster);
+  }
+  if (t.source !== 'tmdb') return [];
+  return similarTitles(t.mediaType, t.sourceId, { language: t.originalLanguage, genres: t.genres || [] });
+}
+
+/** "2016–2021 · Ended", "2019– · Still airing", "Coming 2027" for a series; null for a film. */
+export function runSpan(t) {
+  if (!t || t.mediaType === 'movie' || !t.year) return null;
+  const a = String(t.airing || '').toLowerCase();
+  if (t.endYear) return `${t.year}${t.endYear !== t.year ? `–${t.endYear}` : ''} · ${/cancel/.test(a) ? 'Cancelled' : 'Ended'}`;
+  if (/planned|production|not yet|upcoming/.test(a)) return `Coming ${t.year}`;
+  if (/return|airing|releasing|ongoing/.test(a)) return `${t.year}– · Still airing`;
+  return null;
+}
+
 /** Streaming services available in your region, most popular first. */
 export async function streamingServices(mediaType = 'movie') {
   const d = await tmdb(`watch/providers/${mediaType}`, { watch_region: REGION });
@@ -590,6 +663,8 @@ export async function discoverTitles({ type = 'all', language, country, year, ge
   const runs = medias.map(async (media) => {
     const p = { page: String(page), include_adult: 'false', sort_by: 'popularity.desc', 'vote_count.gte': media === 'movie' ? '15' : '5' };
     if (type === 'anime') Object.assign(p, { with_genres: '16', with_origin_country: 'JP' });
+    // "Series & dramas" and "Movies" are live action: animation lives under Anime (or the Animation genre)
+    else if (type === 'tv' || type === 'movie') p.without_genres = [media === 'tv' ? '10767,10763,10764' : '', genre === 'Animation' ? '' : '16'].filter(Boolean).join(',');
     else if (media === 'tv') p.without_genres = '10767,10763,10764';
     if (language) p.with_original_language = language;
     if (country) p.with_origin_country = country;

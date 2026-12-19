@@ -13,7 +13,10 @@ export default function manifest() {
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
     ],
+    // Share a page from Netflix, YouTube, IMDb or a browser to WatchVault (Android) and it opens in Add.
+    share_target: { action: '/add', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
     shortcuts: [
+      { name: 'Add', url: '/add' },
       { name: 'Up next', url: '/' },
       { name: 'Explore', url: '/explore' },
       { name: 'Diary', url: '/diary' },

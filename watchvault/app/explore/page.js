@@ -22,12 +22,13 @@ import {
   streamingServices,
   tmdb,
 } from '@/lib/catalog';
-import { DECADES, MOVIE_GENRES, TV_GENRES, genreIdsFor, languageName } from '@/lib/categories';
+import { DECADES, MOVIE_GENRES, TV_GENRES, genreIdsFor, isScreen, languageName } from '@/lib/categories';
 import { useEntries, hiddenCategories, restoreScroll, viewMemory } from '@/lib/store';
 import { tasteGenreIds, tasteProfile } from '@/lib/taste';
 import Shelf from '@/components/Shelf';
 import { TitleTile } from '@/components/Tiles';
 import { Icon } from '@/components/Icons';
+import PeekBar from '@/components/PeekBar';
 import AskPanel, { useAiEnabled } from '@/components/Ask';
 import { SHELF_KINDS, trendingShelf } from '@/lib/shelves';
 import CustomAdd from '@/components/CustomAdd';
@@ -48,9 +49,8 @@ const MEM = 'explore';
 export default function ExplorePage() {
   const mem = viewMemory.get(MEM) || {};
   const [tab, setTab] = useState(mem.tab || 'foryou');
-  // A new set of picks every day without pressing Refresh; Refresh still gives a fresh set any time.
-  const today = new Date().toISOString().slice(0, 10);
-  const [round, setRound] = useState(mem.day === today ? mem.round || 0 : Math.floor(Date.now() / 86400000) % 50);
+  // A new deal on every visit; coming straight back (from a title page, within a couple of minutes) keeps the same rows and scroll.
+  const [round, setRound] = useState(() => (mem.round != null && mem.leftAt && Date.now() - mem.leftAt < 120000 ? mem.round : Math.floor(Math.random() * 1e6)));
   const [draft, setDraft] = useState(mem.q || '');
   const [q, setQ] = useState(mem.q || '');
   const [sf, setSf] = useState(mem.sf || EMPTY_FILTERS);
@@ -94,8 +94,9 @@ export default function ExplorePage() {
   }
   const searching = q.trim().length > 0 || filtersActive(sf);
   useEffect(() => {
-    viewMemory.set(MEM, { ...(viewMemory.get(MEM) || {}), tab, round, day: today });
+    viewMemory.set(MEM, { ...(viewMemory.get(MEM) || {}), tab, round });
   }, [tab, round]);
+  useEffect(() => () => viewMemory.set(MEM, { ...(viewMemory.get(MEM) || {}), leftAt: Date.now() }), []);
 
   // Scroll position per tab, so coming back from a full page lands where you were.
   useEffect(() => {
@@ -108,6 +109,24 @@ export default function ExplorePage() {
   const tabs = TABS.filter((t) => !t.ai || ai);
   const current = tabs.find((t) => t.id === tab) || tabs[0];
 
+  const peek = (
+    <PeekBar title="Explore">
+      <form className="peek-form" role="search" onSubmit={(e) => (e.preventDefault(), submit(), window.scrollTo({ top: 0 }))}>
+        <input className="input peek-input" type="search" placeholder="Search anything" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Search" enterKeyHint="search" />
+      </form>
+      {searching ? (
+        <button className="btn sm" onClick={() => (setDraft(''), setQ(''), setSf(EMPTY_FILTERS), window.scrollTo({ top: 0 }))}>
+          Back to Explore
+        </button>
+      ) : (
+        !['ask', 'studios', 'season'].includes(tab) && (
+          <button className="btn sm" onClick={() => (setRound(Math.floor(Math.random() * 1e6)), window.scrollTo({ top: 0 }))}>
+            <Icon.Shuffle width={16} height={16} /> <span className="hide-phone">Shuffle</span>
+          </button>
+        )
+      )}
+    </PeekBar>
+  );
   const searchBar = (
     <div className="search-block">
       <form className="search-bar" role="search" onSubmit={(e) => (e.preventDefault(), submit(), searchRef.current?.blur())}>
@@ -148,6 +167,7 @@ export default function ExplorePage() {
           </div>
         </header>
         {searchBar}
+        {peek}
         <div className="page-enter" data-explore="search" style={{ gap: 'inherit' }}>
           <SearchResults q={q} f={sf} onPick={(t) => (setDraft(t), setQ(t))} />
         </div>
@@ -162,6 +182,7 @@ export default function ExplorePage() {
         </div>
       </header>
       {searchBar}
+      {peek}
       <div className="explore-nav">
         <div className="tabs" role="tablist">
           {tabs.map((t) => (
@@ -171,8 +192,8 @@ export default function ExplorePage() {
           ))}
         </div>
         {!['ask', 'studios', 'season'].includes(current.id) && (
-          <button className="btn sm" onClick={() => (setRound((r) => r + 1), window.scrollTo({ top: 0 }))} title="Show fresh titles">
-            <Icon.Refresh width={16} height={16} /> Refresh
+          <button className="btn sm" onClick={() => (setRound(Math.floor(Math.random() * 1e6)), window.scrollTo({ top: 0 }))} title="Deal a new set of titles">
+            <Icon.Shuffle width={16} height={16} /> Shuffle
           </button>
         )}
       </div>
@@ -205,7 +226,7 @@ function ForYou({ round = 0 }) {
   const hidden = hiddenCategories(profile);
   const plan = useRef(plans.get(round) || null);
   if (!plan.current && entries) {
-    plan.current = buildPlan(entries, hidden, round);
+    plan.current = buildPlan(entries, hidden, round, profile?.services || []);
     plans.set(round, plan.current);
   }
   if (!entries) return <div className="skeleton" style={{ height: 240, aspectRatio: 'auto' }} />;
@@ -222,96 +243,160 @@ function ForYou({ round = 0 }) {
   return rows.rows.map((r) => <Shelf key={r.key} title={r.title} subtitle={r.subtitle} load={r.load} hideAdded />);
 }
 
-function buildPlan(entries, hidden, round) {
+/** A repeatable shuffle: the same visit keeps its order (so Back lands in place), a new visit gets a new one. */
+function seeded(seed) {
+  let a = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const shuffleWith = (rnd) => (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const REGION = process.env.NEXT_PUBLIC_REGION || 'NZ';
+const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const interleave = (a, b) => a.flatMap((x, i) => (b[i] ? [x, b[i]] : [x])).concat(b.slice(a.length));
+
+function buildPlan(entries, hidden, round, services = []) {
   const ok = (i) => !hidden.has(i.category);
   const p = tasteProfile(entries, hidden);
+  const rnd = seeded(round + 1);
+  const shuffle = shuffleWith(rnd);
+  const pg = (n) => String(1 + Math.floor(rnd() * n));
+  const year = new Date().getFullYear();
+  const list = (media) => (d) => (d.results || []).map((r) => normalizeTmdb(r, media)).filter((i) => i.poster && ok(i));
+  // Every row is shuffled too, so even the same row opens on different titles.
+  const row = (o) => ({ ...o, load: () => o.load().then(shuffle) });
   const rows = [];
-  const page = String((round % 5) + 1);
 
-  // 1. Top picks: your favourite genres in the medium you watch most
+  // Fresh this week: new films and series people are watching now
+  rows.push(
+    row({
+      key: 'fresh',
+      title: 'Fresh this week',
+      subtitle: 'New films and series people are starting right now',
+      load: () =>
+        Promise.all([
+          tmdb('discover/movie', { 'primary_release_date.gte': daysAgo(45), sort_by: 'popularity.desc', 'vote_count.gte': '5' }).then(list('movie')),
+          tmdb('discover/tv', { 'first_air_date.gte': daysAgo(45), sort_by: 'popularity.desc', without_genres: '10767,10763,10764' }).then(list('tv')),
+        ]).then(([a, b]) => interleave(a, b)),
+    })
+  );
+
+  // Top picks: your favourite genres in the medium you watch most
   const topIds = tasteGenreIds(p, p.media, 3);
   if (topIds.length) {
-    rows.push({
-      key: 'top',
-      title: 'Top picks for you',
-      subtitle: `Built from your love of ${p.genres.slice(0, 2).map((g) => g.name.toLowerCase()).join(' and ')}`,
-      load: () =>
-        tmdb(`discover/${p.media}`, { with_genres: topIds.join('|'), sort_by: 'vote_count.desc', page, without_genres: p.media === 'tv' ? '10767,10763,10764' : '' }).then((d) =>
-          (d.results || []).map((r) => normalizeTmdb(r, p.media)).filter((i) => i.poster && ok(i))
-        ),
-    });
+    const page = pg(5);
+    rows.push(
+      row({
+        key: 'top',
+        title: 'Top picks for you',
+        subtitle: `Built from your love of ${p.genres.slice(0, 2).map((g) => g.name.toLowerCase()).join(' and ')}`,
+        load: () => tmdb(`discover/${p.media}`, { with_genres: topIds.join('|'), sort_by: 'vote_count.desc', page, without_genres: p.media === 'tv' ? '10767,10763,10764' : '' }).then(list(p.media)),
+      })
+    );
   }
 
-  // 2. Because you watched …: a few recent or favourite titles, different each refresh
-  const seedsPool = round ? [...p.loved].sort(() => Math.random() - 0.5) : p.loved;
-  const seeds = seedsPool.slice(0, 4);
-  const rowsBy = seeds.map((e) => ({
-    key: `seed${e.id}`,
-    title: `Because you watched ${e.title}`,
-    load: () => similarTitles(e.media_type, e.source_id, { language: e.original_language, genres: e.genres || [], page: (round % 2) + 1 }).then((l) => l.filter(ok)),
-  }));
-
-  // 3. Because you love <genre>
-  const genreRows = p.genres.slice(round % 2, (round % 2) + 3).map((g) => {
+  const middle = [];
+  // Because you watched …: a different handful of favourites every visit
+  for (const e of shuffle(p.loved.slice(0, 24)).slice(0, 4)) {
+    const page = Number(pg(2));
+    middle.push(row({ key: `seed${e.id}`, title: `Because you watched ${e.title}`, load: () => similarTitles(e.media_type, e.source_id, { language: e.original_language, genres: e.genres || [], page }).then((l) => l.filter(ok)) }));
+  }
+  // Because you love <genre>
+  for (const g of shuffle(p.genres.slice(0, 6)).slice(0, 3)) {
     const ids = genreIdsFor([g.name], g.media);
-    return {
-      key: `g${g.name}`,
-      title: `Because you love ${g.name.toLowerCase()}`,
-      subtitle: g.media === 'movie' ? 'Films' : 'Series',
-      load: () =>
-        ids.length
-          ? tmdb(`discover/${g.media}`, { with_genres: ids.join(','), sort_by: 'vote_count.desc', page }).then((d) =>
-              (d.results || []).map((r) => normalizeTmdb(r, g.media)).filter((i) => i.poster && ok(i))
-            )
-          : Promise.resolve([]),
-    };
-  });
-
-  // 4. Languages you watch a lot in
-  const langRows = p.languages
-    .filter((l) => !(l.code === 'ja' && l.media === 'tv'))
-    .slice(0, 2)
-    .map((l) => ({
-      key: `l${l.code}${l.media}`,
-      title: `Best-loved ${languageName(l.code)} ${l.media === 'movie' ? 'films' : 'series'}`,
-      subtitle: 'You watch a lot in this language',
-      load: () => bestInLanguage(l.media, l.code, (round % 4) + 1).then((x) => x.filter(ok)),
-    }));
-
-  // 5. Hidden gems in your top genre
-  const gem = p.genres[0];
-  const gemIds = gem ? genreIdsFor([gem.name], gem.media) : [];
-  const gemRow = gemIds.length
-    ? [
-        {
-          key: 'gems',
-          title: `Hidden gems: ${gem.name.toLowerCase()}`,
-          subtitle: 'Loved by the few who found them',
-          load: () =>
-            tmdb(`discover/${gem.media}`, { with_genres: gemIds.join(','), sort_by: 'vote_average.desc', 'vote_count.gte': '60', 'vote_count.lte': '900', page }).then((d) =>
-              (d.results || []).map((r) => normalizeTmdb(r, gem.media)).filter((i) => i.poster && ok(i))
-            ),
-        },
-      ]
-    : [];
-
-  // Interleave so the page mixes "because you watched" with genre rows, like a streaming home page.
-  const mixed = [];
-  for (let i = 0; i < Math.max(rowsBy.length, genreRows.length); i++) {
-    if (rowsBy[i]) mixed.push(rowsBy[i]);
-    if (genreRows[i]) mixed.push(genreRows[i]);
-    if (i === 0) mixed.push(...langRows);
+    if (!ids.length) continue;
+    const page = pg(6);
+    middle.push(row({ key: `g${g.name}`, title: `Because you love ${g.name.toLowerCase()}`, subtitle: g.media === 'movie' ? 'Films' : 'Series', load: () => tmdb(`discover/${g.media}`, { with_genres: ids.join(','), sort_by: 'vote_count.desc', page }).then(list(g.media)) }));
   }
-  rows.push(...mixed, ...gemRow);
-  rows.push({
-    key: 'trend',
-    title: 'Popular this week',
-    load: () =>
-      tmdb(round % 2 ? 'trending/all/day' : 'trending/all/week', { page: String((round % 3) + 1) }).then((d) =>
-        (d.results || []).filter((r) => r.media_type !== 'person').map((r) => normalizeTmdb(r)).filter((i) => i.poster && ok(i))
-      ),
-  });
-  return { rows: p.size ? rows : [] };
+  // Every shelf you actually watch (anime, K-drama, Indian, Pakistani, Turkish, films, series…), weighted by how much
+  const byCat = {};
+  for (const e of entries) if (isScreen(e) && e.status !== 'plan' && !hidden.has(e.category)) byCat[e.category] = (byCat[e.category] || 0) + 1;
+  const cats = Object.entries(byCat)
+    .map(([c, n]) => [c, n * (0.6 + rnd())])
+    .sort((a, b) => b[1] - a[1])
+    .map(([c]) => c);
+  for (const c of cats.slice(0, 4)) {
+    const t = BROWSE_TYPES.find((x) => x.category === c && !x.notAnime) || BROWSE_TYPES.find((x) => x.category === c);
+    if (!t) continue;
+    const page = pg(8);
+    const sort = rnd() < 0.5 ? 'vote_count.desc' : 'popularity.desc';
+    middle.push(row({ key: `c${c}`, title: `More ${['Movies', 'Series', 'Anime'].includes(t.label) ? t.label.toLowerCase() : t.label.replace(/^K-Drama$/, 'K-dramas')} for you`, subtitle: 'From a shelf you watch a lot', load: () => tmdb(`discover/${t.media}`, { ...t.params, sort_by: sort, page }).then(list(t.media)).then((l) => l.map((i) => ({ ...i, category: t.category }))) }));
+  }
+  // Languages you watch a lot in
+  for (const l of p.languages.filter((x) => !(x.code === 'ja' && x.media === 'tv')).slice(0, 3)) {
+    const page = Number(pg(4));
+    middle.push(row({ key: `l${l.code}${l.media}`, title: `Best-loved ${languageName(l.code)} ${l.media === 'movie' ? 'films' : 'series'}`, subtitle: 'You watch a lot in this language', load: () => bestInLanguage(l.media, l.code, page).then((x) => x.filter(ok)) }));
+  }
+  rows.push(...shuffle(middle).slice(0, 9));
+
+  // Surging back: older titles climbing the charts again
+  rows.push(
+    row({
+      key: 'surging',
+      title: 'Surging back',
+      subtitle: 'Older titles everyone is suddenly watching again',
+      load: () =>
+        Promise.all(['1', '2', '3'].map((page) => tmdb('trending/all/week', { page }).catch(() => ({ results: [] })))).then((ds) =>
+          ds
+            .flatMap((d) => d.results || [])
+            .filter((r) => r.media_type !== 'person')
+            .map((r) => normalizeTmdb(r))
+            .filter((i) => i.poster && ok(i) && i.year && i.year <= year - 3)
+        ),
+    })
+  );
+  // New on your services
+  if (services.length) {
+    rows.push(
+      row({
+        key: 'services',
+        title: 'New on your services',
+        subtitle: 'Recent arrivals you can stream now',
+        load: () =>
+          Promise.all([
+            tmdb('discover/movie', { with_watch_providers: services.join('|'), watch_region: REGION, sort_by: 'primary_release_date.desc', 'primary_release_date.lte': daysAgo(0), 'vote_count.gte': '20' }).then(list('movie')),
+            tmdb('discover/tv', { with_watch_providers: services.join('|'), watch_region: REGION, sort_by: 'first_air_date.desc', 'first_air_date.lte': daysAgo(0), 'vote_count.gte': '10' }).then(list('tv')),
+          ]).then(([a, b]) => interleave(a, b)),
+      })
+    );
+  }
+  // Airing now, for anyone who watches anime
+  if ((byCat.anime || 0) > 0 && !hidden.has('anime')) {
+    rows.push(row({ key: 'airing', title: 'Airing now', subtitle: `${seasonLabel(currentAnimeSeason())} anime, most watched first`, load: () => seasonalAnime(currentAnimeSeason()).then((d) => d.items.slice(0, 30)) }));
+  }
+  rows.push(
+    row({
+      key: 'streaming',
+      title: 'Popular on streaming here',
+      subtitle: 'What people near you are streaming',
+      load: () =>
+        Promise.all([
+          tmdb('discover/tv', { watch_region: REGION, with_watch_monetization_types: 'flatrate', sort_by: 'popularity.desc', page: pg(3), without_genres: '10767,10763,10764' }).then(list('tv')),
+          tmdb('discover/movie', { watch_region: REGION, with_watch_monetization_types: 'flatrate', sort_by: 'popularity.desc', page: pg(3) }).then(list('movie')),
+        ]).then(([a, b]) => interleave(a, b)),
+    })
+  );
+
+  // Hidden gems in a genre you love
+  const gem = p.genres.length ? p.genres[Math.floor(rnd() * Math.min(3, p.genres.length))] : null;
+  const gemIds = gem ? genreIdsFor([gem.name], gem.media) : [];
+  if (gemIds.length) {
+    const page = pg(4);
+    rows.push(row({ key: 'gems', title: `Hidden gems: ${gem.name.toLowerCase()}`, subtitle: 'Loved by the few who found them', load: () => tmdb(`discover/${gem.media}`, { with_genres: gemIds.join(','), sort_by: 'vote_average.desc', 'vote_count.gte': '60', 'vote_count.lte': '900', page }).then(list(gem.media)) }));
+  }
+  rows.push(row({ key: 'trend', title: 'Popular this week', load: () => tmdb(rnd() < 0.5 ? 'trending/all/day' : 'trending/all/week', { page: pg(3) }).then((d) => (d.results || []).filter((r) => r.media_type !== 'person').map((r) => normalizeTmdb(r)).filter((i) => i.poster && ok(i))) }));
+  return { rows: p.size ? rows : rows.filter((r) => ['fresh', 'streaming', 'surging', 'trend'].includes(r.key)) };
 }
 
 /* ---------------- Tick off: filtered grid that remembers where you were ---------------- */
@@ -341,7 +426,7 @@ function Browse({ round = 0 }) {
   const myServices = profile?.services || [];
   const [services, setServices] = useState([]);
   const type = BROWSE_TYPES.find((t) => t.id === f.typeId) || BROWSE_TYPES[0];
-  // Refresh starts further into the results each time, so the grid is genuinely new.
+  // Each visit (and Shuffle) starts further into the results, so the grid is genuinely new.
   const startPage = 1 + ((round * 3) % 15);
   const key = JSON.stringify([...FILTER_KEYS.map((k) => f[k]), startPage]);
   const [grid, setGrid] = useState(() => gridCache.get(key) || { items: [], page: 0, total: 1 });
@@ -550,7 +635,7 @@ function Browse({ round = 0 }) {
           </button>
         </div>
       )}
-      {!busy && !shown.length && !error && <p className="muted">Nothing new here. Try Refresh, another year, or fewer filters.</p>}
+      {!busy && !shown.length && !error && <p className="muted">Nothing new here. Try Shuffle, another year, or fewer filters.</p>}
     </>
   );
 }

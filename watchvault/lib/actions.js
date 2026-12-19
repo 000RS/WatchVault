@@ -4,7 +4,7 @@
 
 import { getTitle } from './catalog';
 import { keyOfTitle, progressFor, snapshotFromTitle } from './list';
-import { findAnimeTwin, saveEntry, updateEntry } from './store';
+import { findAnimeTwin, removeEntries, saveEntries, saveEntry, updateEntry } from './store';
 import { getStoreEntries } from './store';
 import { toast } from './toast';
 import { STATUS_LABEL } from './categories';
@@ -52,11 +52,11 @@ export function quickAddLabel(status, pct) {
 }
 
 const filling = new Set();
-/** Fetch seasons, episodes, runtime and genres for an entry saved from a search result. */
-export async function fillDetails(entry) {
+/** Fetch seasons, episodes, runtime and genres for an entry saved from a search result. `force` refreshes everything (Vault Doctor). */
+export async function fillDetails(entry, { force = false } = {}) {
   if (!entry || entry.source !== 'tmdb' || filling.has(entry.id) || String(entry.id).startsWith('tmp-')) return entry;
   const needs = entry.media_type === 'tv' ? !entry.season_episode_counts?.length || !entry.genres : !entry.runtime || !entry.genres;
-  if (!needs) return entry;
+  if (!needs && !force) return entry;
   filling.add(entry.id);
   try {
     const t = await getTitle('tmdb', entry.media_type, entry.source_id);
@@ -72,6 +72,9 @@ export async function fillDetails(entry) {
           })
         : {};
     const patch = { ...snap, ...progress };
+    // Your own notes on the title (how you watched it, the app it's on) always win over catalogue data.
+    if (snap.meta || entry.meta) patch.meta = { ...(snap.meta || {}), ...(entry.meta || {}) };
+    if (force && entry.status === 'completed') Object.assign(patch, progressFor(t, { status: 'completed' }));
     delete patch.source;
     delete patch.source_id;
     delete patch.media_type;
@@ -118,4 +121,20 @@ export async function backfillCredits(entries, { onProgress, signal, concurrency
     })
   );
   return { done, failed, total: todo.length };
+}
+
+/** Remove titles, with Undo in the toast for a few seconds (puts them back exactly as they were). */
+export async function removeWithUndo(list, label) {
+  const rows = list.map(({ id, user_id, created_at, updated_at, ...rest }) => rest);
+  await removeEntries(list.map((e) => e.id));
+  toast(label || (list.length === 1 ? `Removed ${list[0].title}` : `Removed ${list.length} titles`), {
+    ms: 7000,
+    action: {
+      label: 'Undo',
+      run: () =>
+        saveEntries(rows)
+          .then(() => toast(list.length === 1 ? `${list[0].title} is back` : `${list.length} titles are back`))
+          .catch((e) => toast(e.message, { kind: 'error' })),
+    },
+  });
 }

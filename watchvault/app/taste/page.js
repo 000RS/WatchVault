@@ -123,6 +123,11 @@ export default function TastePage() {
 
       <TastePassport entries={entries} profile={profile} />
 
+      <Link href="/fingerprint" className="panel fp-teaser">
+        <b>Your Story Fingerprint</b>
+        <span className="muted small">The story elements you love, ready-made fingerprints to explore, and your own to build.</span>
+      </Link>
+
       <section className="panel stack" style={{ padding: 20 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div className="stack-sm" style={{ maxWidth: 620 }}>

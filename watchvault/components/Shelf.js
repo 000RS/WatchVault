@@ -13,7 +13,7 @@ import { useEntries } from '@/lib/store';
 export default function Shelf({ title, subtitle, items: given, load, hideAdded = false, href, empty = null }) {
   const [items, setItems] = useState(given || null);
   const [error, setError] = useState(null);
-  const { lookup } = useEntries();
+  const { lookup, entries } = useEntries();
   const hiddenAtLoad = useRef(null);
 
   useEffect(() => {
@@ -33,10 +33,10 @@ export default function Shelf({ title, subtitle, items: given, load, hideAdded =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (items && hiddenAtLoad.current === null) {
+  if (items && entries && hiddenAtLoad.current === null) {
     hiddenAtLoad.current = new Set(hideAdded ? items.filter((i) => lookup(i)).map((i) => `${i.mediaType}:${i.sourceId}`) : []);
   }
-  const shown = items ? items.filter((i) => !hiddenAtLoad.current?.has(`${i.mediaType}:${i.sourceId}`)) : null;
+  const shown = items && (hiddenAtLoad.current || !hideAdded) ? items.filter((i) => !hiddenAtLoad.current?.has(`${i.mediaType}:${i.sourceId}`)) : null;
   if (shown && !shown.length) return empty;
 
   return (
