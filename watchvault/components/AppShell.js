@@ -49,11 +49,11 @@ export const PAGES = [
   { href: '/', label: 'Home', icon: Icon.Home, fixed: true },
   { href: '/list', label: 'My Vault', icon: Icon.List },
   { href: '/explore', label: 'Explore', icon: Icon.Compass },
+  { href: '/fingerprint', label: 'Fingerprint', icon: Icon.Fingerprint },
   { href: '/add', label: 'Add', icon: Icon.Plus },
   { href: '/swipe', label: 'Swipe', icon: Icon.Flame },
   { href: '/tonight', label: 'Tonight', icon: Icon.Moon },
   { href: '/stats', label: 'Stats', icon: Icon.Chart },
-  { href: '/perfect', label: 'Perfect watch', icon: Icon.Sliders },
   { href: '/taste', label: 'Taste', icon: Icon.Dna },
   { href: '/together', label: 'Together', icon: Icon.Blend },
   { href: '/wrapped', label: 'Wrapped', icon: Icon.Spark },
@@ -69,7 +69,7 @@ export const PAGES = [
   { href: '/settings', label: 'Settings', icon: Icon.Settings, fixed: true },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message, fixed: true },
 ];
-export const DEFAULT_PINNED = ['/', '/list', '/explore', '/add', '/swipe', '/tonight', '/stats'];
+export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/tonight', '/stats'];
 const ADMIN = { href: '/admin/feedback', label: 'Feedback inbox', icon: Icon.Inbox };
 
 /** { pinned, others } for this person's menu. */

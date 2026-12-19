@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getTitleFull, similarTitles } from '@/lib/catalog';
+import { getTitleFull, runSpan } from '@/lib/catalog';
 import { Credits, WhereToWatch } from '@/components/TitleExtras';
-import Fingerprint from '@/components/Fingerprint';
-import { AddOptions } from '@/components/Tiles';
+import { AddOptions, MoreLike } from '@/components/Tiles';
 import AskPanel, { useAiEnabled } from '@/components/Ask';
 import { CATEGORY_LABEL } from '@/lib/categories';
 import { snapshotFromTitle } from '@/lib/list';
@@ -73,14 +72,13 @@ export default function TitlePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, entry?.id]);
 
-  const similar = useMemo(() => (src === 'tmdb' ? () => similarTitles(type, id) : null), [src, type, id]);
 
   const view = title || (entry && { title: entry.title, poster: entry.poster_url, year: entry.year, category: entry.category, countries: entry.origin_country ? [entry.origin_country] : [], genres: entry.genres || [], seasons: [], overview: '' });
   if (error && !view) return <p className="notice error">{error}</p>;
   if (!view) return <div className="skeleton" style={{ height: 360, aspectRatio: 'auto' }} />;
 
   const facts = [
-    view.year,
+    runSpan(title) || view.year,
     title?.mediaType === 'movie' ? 'Movie' : title?.format || (title?.totalSeasons ? `${title.totalSeasons} ${title.totalSeasons === 1 ? 'season' : 'seasons'}` : null),
     title?.totalEpisodes && title?.mediaType !== 'movie' ? `${title.totalEpisodes} episodes` : null,
     title?.runtime ? `${title.runtime} min${title.mediaType !== 'movie' ? ' per episode' : ''}` : null,
@@ -124,7 +122,6 @@ export default function TitlePage() {
       <div className="title-body">
         <div className="stack">
           {view.overview && <p className="overview">{view.overview}</p>}
-          {['tmdb', 'anilist'].includes(src) && <Fingerprint item={{ source: src, media_type: type, source_id: id }} />}
           {view.genres?.length > 0 && <p className="muted">{view.genres.join(', ')}</p>}
           {src === 'tmdb' && (
             <div className="panel">
@@ -169,7 +166,7 @@ export default function TitlePage() {
         </aside>
       </div>
 
-      {similar && title && <Shelf key={`${src}${type}${id}`} title="More like this" load={() => similarTitles(type, id, { language: title.language, genres: title.genres })} hideAdded />}
+      {title && <MoreLike title={title} />}
     </>
   );
 }

@@ -1353,3 +1353,19 @@ a.group-row:hover { background: var(--surface); color: var(--gold-hi); }
 .drop-img { max-height: 220px; max-width: 100%; border-radius: var(--r-sm); }
 .peek-form { display: flex; flex: 1 1 160px; max-width: 340px; } .peek-form .peek-input { max-width: none; }
 .tabs.add-tabs { flex-wrap: wrap; border-radius: var(--r); }
+/* v6: Story Fingerprint */
+.fp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.fp-card { display: grid; gap: 10px; padding: 16px; text-align: left; align-content: start; color: var(--fg); }
+.fp-card.as-button { cursor: pointer; border: 1px solid var(--line); }
+.fp-card.on { outline: 2px solid color-mix(in srgb, var(--gold) 70%, transparent); background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
+.fp-card.big { padding: 22px; }
+.fp-card-head { display: grid; gap: 2px; }
+.fp-card.big .fp-card-head b { font-family: var(--display); font-size: 1.4rem; }
+.fp-rows { display: grid; gap: 7px; }
+.fp-card:not(.big) .fp-row { grid-template-columns: minmax(90px, 130px) 1fr; }
+.fp-why { margin: 0; }
+.fp-sliders { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.fp-slider { display: grid; grid-template-columns: minmax(110px, 1fr) 1.4fr 32px; gap: 10px; align-items: center; }
+.fp-slider input { accent-color: var(--gold); width: 100%; }
+.fp-teaser { display: grid; gap: 4px; padding: 18px 20px; color: var(--fg); }
+.fp-teaser:hover { border-color: var(--line-strong); }

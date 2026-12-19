@@ -1,5 +1,4 @@
 'use client';
-import StoryTaste from '@/components/StoryTaste';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -124,7 +123,10 @@ export default function TastePage() {
 
       <TastePassport entries={entries} profile={profile} />
 
-      <StoryTaste />
+      <Link href="/fingerprint" className="panel fp-teaser">
+        <b>Your Story Fingerprint</b>
+        <span className="muted small">The story elements you love, ready-made fingerprints to explore, and your own to build.</span>
+      </Link>
 
       <section className="panel stack" style={{ padding: 20 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { LANGUAGES, SEARCH_GENRES, discoverTitles, searchEverything } from '@/lib/catalog';
 import { TitleTile } from './Tiles';
 import { askGuide, useAiEnabled } from './Ask';
-import { viewMemory } from '@/lib/store';
+import { useEntries, viewMemory } from '@/lib/store';
 import { SHELF_KINDS, searchAll, searchShelf, shelfKind, trendingShelf } from '@/lib/shelves';
 import CustomAdd from './CustomAdd';
 import { dubOf, isAnime, whenDubsReady } from '@/lib/dubs';
@@ -56,7 +56,7 @@ export function SearchFilters({ f, onChange }) {
           </button>
         ))}
       </div>
-      {!isPlain(f.type) && <div className="toolbar">
+      {(!isPlain(f.type) || f.type === 'shortdrama') && <div className="toolbar">
         <select id="s-language" className="select" value={f.language} onChange={set('language')} aria-label="Language">
           <option value="">Any language</option>
           {LANGUAGES.map(([c, n]) => (
@@ -104,7 +104,7 @@ export function SearchFilters({ f, onChange }) {
           </button>
         )}
       </div>}
-      {isPlain(f.type) && (
+      {isShelf(f.type) && (
         <div className="row small">
           <span className="muted">{f.type === 'shortdrama' ? 'Search, or add one yourself with the app it’s on.' : ['place', 'food', 'travel'].includes(f.type) ? 'Type a name or area. Results near you come first.' : 'Popular right now, or type to search.'}</span>
           <button type="button" className="btn sm ghost" onClick={() => onChange(EMPTY_FILTERS)}>
@@ -126,6 +126,8 @@ export default function SearchResults({ q, f, onPick }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
+  const [showMine, setShowMine] = useState(false);
+  const { lookup, entries } = useEntries();
   const ai = useAiEnabled();
   const req = useRef(0);
   const term = q.trim();
@@ -147,7 +149,9 @@ export default function SearchResults({ q, f, onPick }) {
       try {
         let r;
         if (f.type === 'shortdrama') {
-          const found = term ? (await searchEverything(term, { type: 'tv' })).items.filter((i) => i.mediaType === 'tv') : [];
+          const found = term
+            ? (await searchEverything(term, { type: 'tv' })).items.filter((i) => i.mediaType === 'tv' && (!f.language || i.originalLanguage === f.language) && (!f.country || i.originCountry === f.country) && (!f.year || String(i.year) === String(f.year)))
+            : [];
           r = {
             items: found.map((i) => ({ ...i, category: 'shortdrama' })),
             people: [],
@@ -161,6 +165,9 @@ export default function SearchResults({ q, f, onPick }) {
           r = { ...all.screen, shelves: all.shelves };
         } else if (term) {
           r = await searchEverything(term, { type: f.type, year: f.year || undefined, language: f.language, country: f.country });
+          // Keep each type to itself: no anime under Series & dramas or Movies, nothing but anime under Anime
+          if (f.type === 'tv' || f.type === 'movie') r = { ...r, items: r.items.filter((i) => i.category !== 'anime' && (f.genre === 'Animation' || i.category !== 'animation')) };
+          if (f.type === 'anime') r = { ...r, items: r.items.filter((i) => i.category === 'anime' || i.mediaType === 'anime') };
           if (f.genre) r = { ...r, items: r.items.filter((i) => !i.genres?.length || i.genres.some((g) => g === f.genre || g.includes(f.genre.split(' ')[0]))) };
         } else {
           const d = await discoverTitles({ ...f, page: 1 });
@@ -201,6 +208,19 @@ export default function SearchResults({ q, f, onPick }) {
   }
 
   const filtered = filtersActive(f);
+  // What's already in your vault is left out (decided when results arrive, so ticking a title doesn't make it vanish)
+  const mineRef = useRef({ res: null, keys: new Set() });
+  if (res && entries && mineRef.current.res !== res) {
+    const k = (i) => `${i.mediaType}:${i.sourceId}`;
+    const prev = mineRef.current.res;
+    // "Show more" keeps what was already decided for the first page
+    const seen = prev && prev.items[0] && res.items[0] && k(prev.items[0]) === k(res.items[0]) ? new Set(prev.items.map(k)) : null;
+    const keys = seen ? new Set(mineRef.current.keys) : new Set();
+    for (const i of res.items) if (!(seen && seen.has(k(i))) && lookup(i)) keys.add(k(i));
+    mineRef.current = { res, keys };
+  }
+  const mineCount = res ? res.items.filter((i) => mineRef.current.keys.has(`${i.mediaType}:${i.sourceId}`)).length : 0;
+  const items = res ? (showMine ? res.items : res.items.filter((i) => !mineRef.current.keys.has(`${i.mediaType}:${i.sourceId}`))) : [];
 
   return (
     <>
@@ -243,15 +263,20 @@ export default function SearchResults({ q, f, onPick }) {
 
       <section className="section">
         {res?.people?.length > 0 && <h2 className="h-section">Titles</h2>}
-        {res && !busy && !res.items.length && (
+        {res && !busy && !items.length && !mineCount && (
           <p className="muted">{filtered ? 'Nothing matches with these filters. Try clearing one.' : 'No titles match. Try another spelling, the original-language title, or an actor’s name.'}</p>
         )}
         <div className="grid-posters">
-          {res?.items.map((i) => (
+          {items.map((i) => (
             <TitleTile key={`${i.source}-${i.mediaType}-${i.sourceId}`} item={i} />
           ))}
           {busy && Array.from({ length: res ? 6 : 12 }, (_, i) => <div key={i} className="skeleton" />)}
         </div>
+        {mineCount > 0 && (
+          <button className="as-text-link small" style={{ justifySelf: 'start' }} onClick={() => setShowMine(!showMine)}>
+            {showMine ? `Hide the ${mineCount} already in your vault` : `${mineCount} more already in your vault: show them`}
+          </button>
+        )}
         {res?.note && <p className="hint">{res.note}</p>}
         {!term && res?.more && !busy && (
           <div className="row" style={{ justifyContent: 'center' }}>

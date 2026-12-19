@@ -253,3 +253,63 @@ export async function findByTropes(opts) {
   const d = await tmdb(`discover/${media}`, params);
   return (d.results || []).map((r) => normalizeTmdb(r, media)).filter((i) => i.poster);
 }
+
+/* ---------------- Fingerprints ---------------- */
+
+/** Ready-made fingerprints to explore. w = how much each story element matters (0..1). */
+export const PRESETS = [
+  { id: 'dark', name: 'Dark and twisty', blurb: 'Twists, mind games and a mystery to crack', w: { twist: 0.9, psych: 0.8, mystery: 0.7, serialkiller: 0.4 }, never: ['cozy'] },
+  { id: 'revenge', name: 'Revenge saga', blurb: 'Wronged, patient, unstoppable', w: { revenge: 1, antihero: 0.7, politics: 0.5, crime: 0.4 }, never: [] },
+  { id: 'slowburn', name: 'Slow-burn love', blurb: 'The longing is the point', w: { slowburn: 1, forbidden: 0.6, lovetriangle: 0.4, romcom: 0.3 }, never: [] },
+  { id: 'underdog', name: 'Underdog rising', blurb: 'From nobody to the top', w: { underdog: 1, sports: 0.6, friendship: 0.5, powers: 0.4 }, never: [] },
+  { id: 'cozy', name: 'Cosy comfort', blurb: 'Warm, gentle, nothing terrible happens', w: { cozy: 1, friendship: 0.6, food: 0.4, family: 0.4 }, never: ['tragedy', 'serialkiller'] },
+  { id: 'epic', name: 'Epic worlds', blurb: 'Kingdoms, magic and war', w: { magic: 0.9, war: 0.6, politics: 0.5, historical: 0.4 }, never: [] },
+  { id: 'mind', name: 'Mind-benders', blurb: 'Time, tech and reality that slips', w: { timetravel: 0.9, scifi: 0.7, twist: 0.6, psych: 0.5 }, never: [] },
+  { id: 'cases', name: 'Cases and courtrooms', blurb: 'Lawyers, doctors and detectives at work', w: { legal: 0.9, mystery: 0.6, workplace: 0.4, medical: 0.3 }, never: [] },
+  { id: 'mob', name: 'Gangsters and heists', blurb: 'Crews, cons and the people who run the city', w: { crime: 0.9, heist: 0.8, antihero: 0.5, spy: 0.4 }, never: [] },
+  { id: 'tears', name: 'Tearjerkers', blurb: 'Bring tissues', w: { tragedy: 1, family: 0.6, comingofage: 0.4 }, never: [] },
+  { id: 'family', name: 'Family ties', blurb: 'Sagas of parents, siblings and in-laws', w: { family: 1, arranged: 0.5, smalltown: 0.4, forbidden: 0.3 }, never: [] },
+  { id: 'survive', name: 'Survive this', blurb: 'Games, wastelands and last stands', w: { survival: 1, dystopia: 0.8, ensemble: 0.4 }, never: ['cozy'] },
+];
+
+/** Your fingerprint, from your story taste: the elements you love, scaled 0..1, and the two you avoid most. */
+export function fingerprintFromTaste(taste) {
+  if (!taste?.loved?.length) return null;
+  const top = taste.loved.slice(0, 8);
+  const max = top[0].score;
+  return { id: 'mine', name: 'Your fingerprint', w: Object.fromEntries(top.map((t) => [t.id, Math.max(0.15, t.score / max)])), never: taste.avoid.slice(0, 2).map((t) => t.id) };
+}
+
+/** How well a title's story elements fit a fingerprint, 0..1. */
+export function fitScore(fp, tropes = {}) {
+  const ws = Object.entries(fp.w || {});
+  const total = ws.reduce((a, [, w]) => a + w, 0) || 1;
+  if ((fp.never || []).some((id) => (tropes[id] || 0) >= 0.5)) return 0;
+  return ws.reduce((a, [id, w]) => a + w * (tropes[id] || 0), 0) / total;
+}
+
+/**
+ * Titles that match a fingerprint, best fit first: { item, fit, hits }.
+ * opts: media ('tv'|'movie'|'anime'), skip(item) → true to leave out (e.g. already in your vault), plus findByTropes filters.
+ */
+export async function matchFingerprint(fp, { media = 'tv', skip = () => false, ...filters } = {}) {
+  const must = Object.entries(fp.w || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => id);
+  if (!must.length) return [];
+  const pages = await Promise.all([1, 2].map((page) => findByTropes({ ...filters, must, never: fp.never || [], media, page }).catch(() => [])));
+  const seen = new Set();
+  const items = pages.flat().filter((i) => {
+    const k = `${i.mediaType}:${i.sourceId}`;
+    if (seen.has(k) || skip(i)) return false;
+    seen.add(k);
+    return true;
+  });
+  const tags = media === 'anime' ? null : await tagsForMany(items.slice(0, 36));
+  return items
+    .slice(0, 36)
+    .map((i) => {
+      const tropes = i.tropes || tags?.get(`${i.source}:${i.mediaType}:${i.sourceId}`)?.tropes || {};
+      return { item: i, fit: fitScore(fp, tropes), hits: Object.keys(fp.w).filter((id) => tropes[id]) };
+    })
+    .filter((r) => r.fit > 0)
+    .sort((a, b) => b.fit - a.fit || (b.item.rating || 0) - (a.item.rating || 0));
+}
