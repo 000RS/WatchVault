@@ -26,19 +26,12 @@ function Ambient() {
 }
 
 export function BrandMark() {
-  // R.S. monogram on an aurora ring
+  // R.S. bookplate: a serif monogram inside a brass double ring
   return (
     <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="rs-aurora" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#a78bfa" />
-          <stop offset="0.55" stopColor="#ec4899" />
-          <stop offset="1" stopColor="#fb923c" />
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="14.5" fill="url(#rs-aurora)" opacity="0.16" />
-      <circle cx="16" cy="16" r="14.5" fill="none" stroke="url(#rs-aurora)" strokeWidth="1.4" />
-      <text x="16" y="20.6" textAnchor="middle" fontFamily="Sora, Manrope, sans-serif" fontWeight="800" fontSize="12.5" letterSpacing="-0.5" fill="url(#rs-aurora)">
+      <circle cx="16" cy="16" r="15" fill="#13201a" stroke="#c9a96e" strokeWidth="1" />
+      <circle cx="16" cy="16" r="12.6" fill="none" stroke="#c9a96e" strokeWidth="0.5" opacity="0.6" />
+      <text x="16" y="20.4" textAnchor="middle" fontFamily="'Cormorant Garamond', Georgia, serif" fontWeight="600" fontSize="12.5" fill="#e6cc96">
         RS
       </text>
     </svg>
