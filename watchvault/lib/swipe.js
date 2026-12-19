@@ -10,6 +10,7 @@ import { getStoreEntries } from './store';
 import { keyOfTitle } from './list';
 import { addTitle } from './actions';
 import { tasteGenreIds, tasteProfile } from './taste';
+import { buildRecommendationCandidates } from './recommend.mjs';
 
 export const SWIPE_SHELVES = [
   { id: 'screen', label: 'Films & series' },
@@ -32,11 +33,14 @@ export const itemKey = (i) => keyOfTitle(i);
 
 /* ---------------- Your swipes ---------------- */
 
-let swiped = null;
+let swiped = null, swipeOwner = null;
 export async function loadSwipes() {
-  if (swiped) return swiped;
+  const owner=await uid();
+  if(!owner){swiped=null;swipeOwner=null;return []}
+  if (swiped && swipeOwner===owner) return swiped;
   const { data, error } = await sb().from('swipes').select('source, media_type, source_id, verdict, genres, category');
-  swiped = error ? [] : data;
+  if(await uid()!==owner)return [];
+  swipeOwner=owner;swiped=error?[]:(data||[]);
   return swiped;
 }
 export function swipedKeys() {
@@ -51,11 +55,13 @@ export function swipeTaste() {
 }
 
 export async function recordSwipe(item, verdict) {
+  await loadSwipes();
   const row = { source: item.source, media_type: item.mediaType, source_id: String(item.sourceId), verdict, title: item.title, poster_url: item.poster || null, category: item.category, genres: (item.genres || []).slice(0, 6) };
   swiped = [...(swiped || []).filter((s) => !(s.source === row.source && s.media_type === row.media_type && s.source_id === row.source_id)), row];
-  sb().from('swipes').upsert(row).then(() => {});
-  if (verdict === 'like') return addTitle(item, 'plan').catch(() => {});
-  if (verdict === 'seen') return addTitle(item, 'completed').catch(() => {});
+  const {error}=await sb().from('swipes').upsert(row);
+  if(error){swiped=null;throw new Error(error.message)}
+  if (verdict === 'like') return addTitle(item, 'plan');
+  if (verdict === 'seen') return addTitle(item, 'completed');
 }
 export async function undoSwipe(item) {
   swiped = (swiped || []).filter((s) => !(s.source === item.source && s.media_type === item.mediaType && s.source_id === String(item.sourceId)));
@@ -95,19 +101,7 @@ export async function buildDeck(shelf, { language = '', round = 0 } = {}) {
   else if (shelf === 'movie' || shelf === 'tv') items = await screenDeck(shelf, { language, page });
   else if (shelf === 'anime') items = await animeDeck(page);
   else items = (await trendingShelf(shelf)).items;
-  const have = new Set(getStoreEntries().map((e) => `${e.source}:${e.media_type}:${e.source_id}`));
-  const done = swipedKeys();
-  const seen = new Set();
-  const { like, skip } = swipeTaste();
-  const score = (i) => (i.genres || []).reduce((s, g) => s + (like.get(g) || 0) - (skip.get(g) || 0) * 0.7, 0) + Math.random() * 2;
-  return shuffle(items)
-    .filter((i) => {
-      const k = itemKey(i);
-      if (have.has(k) || done.has(k) || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .sort((a, b) => score(b) - score(a));
+  return buildRecommendationCandidates(getStoreEntries(),items,{swipes:swiped||[],preference:'balanced',limit:60});
 }
 
 /** The trailer for a screen title (YouTube key), fetched when the card comes up. */
@@ -184,3 +178,4 @@ export function roomMatches(deck, { members, votes }) {
   for (const v of votes) if (v.vote === 1 && members.includes(v.user_id)) likes.set(v.item_key, (likes.get(v.item_key) || 0) + 1);
   return deck.filter((i) => likes.get(itemKey(i)) === members.length);
 }
+

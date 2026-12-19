@@ -474,6 +474,7 @@ export function extractFromJson(text) {
 /* ---------------- Files ---------------- */
 
 export async function readFile(file) {
+  if(file.size>20*1024*1024)throw new Error('Please split this file into parts smaller than 20 MB before importing.');
   const name = file.name.toLowerCase();
   if (/\.pdf$/.test(name)) throw new Error("PDFs can't be read yet. Open the PDF, select all the text, copy it, and paste it here instead.");
   if (/\.doc$/.test(name)) throw new Error('Old .doc files can\'t be read. In Word, choose File > Save As > Word Document (.docx), then add that file.');
@@ -517,3 +518,4 @@ export async function readFile(file) {
   if (/\.rtf$/.test(name)) return extractFromText(text.replace(/\\par[d]?/g, '\n').replace(/\{\\[^}]*\}|\\[a-z]+\d* ?|[{}]/g, ''));
   return extractFromText(text);
 }
+

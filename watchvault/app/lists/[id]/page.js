@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -74,7 +76,7 @@ export default function ListPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           {editing ? (
             <input className="input h-input" value={list.name} onChange={(e) => setList({ ...list, name: e.target.value })} onBlur={() => update({ name: list.name.trim() || 'Untitled list' })} maxLength={80} aria-label="List name" />
@@ -105,7 +107,7 @@ export default function ListPage() {
             <Icon.Link width={16} height={16} /> Share
           </button>
         </div>
-      </header>
+      </ChapterHeading>
 
       {editing ? (
         <div className="panel stack" style={{ padding: 18 }}>
@@ -212,3 +214,4 @@ export default function ListPage() {
     </>
   );
 }
+

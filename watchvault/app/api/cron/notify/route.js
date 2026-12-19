@@ -18,7 +18,7 @@ async function rest(path, init = {}) {
 
 export async function GET(req) {
   const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
+  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv || !process.env.SUPABASE_SERVICE_ROLE_KEY) return Response.json({ skipped: 'Push is not set up (see README).' });

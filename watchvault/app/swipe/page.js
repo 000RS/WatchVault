@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SWIPE_SHELVES, buildDeck, createRoom, itemKey, joinRoom, recordSwipe, roomMatches, roomState, roomVote, undoSwipe } from '@/lib/swipe';
 import { LANGUAGES } from '@/lib/catalog';
@@ -43,12 +45,14 @@ export default function SwipePage() {
     if (mode !== 'solo') return;
     setDeck(null);
     setError(null);
+    let alive=true;
     buildDeck(shelf, { language, round })
-      .then((d) => setDeck(d.slice(0, 60)))
-      .catch((e) => setError(e.message));
+      .then((d) => alive&&setDeck(d.slice(0, 60)))
+      .catch((e) => alive&&setError(e.message));
+    return()=>{alive=false};
   }, [shelf, language, round, mode]);
 
-  const onVote = useCallback((item, verdict) => recordSwipe(item, verdict), []);
+  const onVote = useCallback((item, verdict) => recordSwipe(item, verdict).catch(e=>toast(e.message,{kind:'error'})), []);
   const onUndo = useCallback(
     (item) => {
       undoSwipe(item);
@@ -60,7 +64,7 @@ export default function SwipePage() {
 
   return (
     <div className="swipe-page">
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Swipe</h1>
           <p className="muted">{mode === 'solo' ? 'Flick through trailers and covers. ♥ saves it, ✓ marks it done, ✕ teaches us what you don’t like.' : 'Everyone in the room swipes the same deck. Anything you all like is a match.'}</p>
@@ -73,7 +77,7 @@ export default function SwipePage() {
             Group swipe
           </button>
         </div>
-      </header>
+      </ChapterHeading>
 
       {(mode === 'solo' || !room) && (
         <div className="swipe-top">
@@ -275,3 +279,4 @@ function Room({ room, onLeave }) {
     </div>
   );
 }
+

@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import { animeAiring, normalizeTmdb, tmdb } from '@/lib/catalog';
 import { useEntries, titleKeys } from '@/lib/store';
@@ -131,12 +133,12 @@ export default function CalendarPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Release radar</h1>
           <p className="muted">New episodes, new seasons, sequels and cancellations for what&apos;s in your vault. Confirmed means a date or an official status; announced means no date yet.</p>
         </div>
-      </header>
+      </ChapterHeading>
 
       <section className="section">
         <div className="spread">
@@ -228,3 +230,4 @@ export default function CalendarPage() {
     </>
   );
 }
+

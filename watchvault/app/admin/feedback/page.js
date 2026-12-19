@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { feedbackInbox, setFeedbackStatus } from '@/lib/social4';
@@ -51,12 +53,12 @@ export default function FeedbackInbox() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Feedback inbox</h1>
           <p className="muted">{rows ? `${count('new')} new · ${count('planned')} planned · ${count('done')} done` : 'Loading…'}</p>
         </div>
-      </header>
+      </ChapterHeading>
       <div className="toolbar">
         <div className="chips">
           {[['all', 'Everything'], ['bug', 'Bugs'], ['idea', 'Features'], ['other', 'Other']].map(([v, l]) => (
@@ -102,3 +104,4 @@ export default function FeedbackInbox() {
     </>
   );
 }
+

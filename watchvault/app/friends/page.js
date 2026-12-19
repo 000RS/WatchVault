@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { acceptFriendRequest, displayName, fetchActivity, friendships, profilesByIds, removeFriend, searchProfiles, sendFriendRequest, sharedEntries } from '@/lib/social';
@@ -87,12 +89,12 @@ export default function FriendsPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Friends</h1>
           <p className="muted">Friends see your vault, top lists and history. Your private notes stay private.</p>
         </div>
-      </header>
+      </ChapterHeading>
 
       {error && <p className="notice error">{error}</p>}
       {profile && !profile.username && (
@@ -219,3 +221,4 @@ export default function FriendsPage() {
     </>
   );
 }
+

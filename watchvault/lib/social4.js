@@ -31,14 +31,16 @@ export const sameItem = (a, b) => a.source === b.source && a.media_type === b.me
 
 /* ---------------- Custom lists ---------------- */
 
-let listsCache = null;
+let listsCache = null, listsOwner = null;
 export async function myLists({ fresh = false } = {}) {
-  if (listsCache && !fresh) return listsCache;
   const uid = await me();
+  if(!uid){listsCache=null;listsOwner=null;return []}
+  if(listsCache && listsOwner===uid && !fresh)return listsCache;
   const { data, error } = await sb().from('lists').select('*').eq('user_id', uid).order('updated_at', { ascending: false });
   check(error);
-  listsCache = data;
-  return data;
+  if(await me()!==uid)return [];
+  listsCache=data||[];listsOwner=uid;
+  return listsCache;
 }
 export async function listsOf(userId) {
   const { data, error } = await sb().from('lists').select('*').eq('user_id', userId).order('updated_at', { ascending: false });
@@ -288,3 +290,4 @@ export function challengeProgress(entries, c) {
       (!r.language || e.original_language === r.language)
   ).length;
 }
+

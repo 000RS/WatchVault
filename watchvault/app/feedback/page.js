@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useState } from 'react';
 import { myFeedback, sendFeedback } from '@/lib/social4';
 import { toast } from '@/lib/toast';
@@ -42,12 +44,12 @@ export default function FeedbackPage() {
   const k = KINDS.find((x) => x.id === kind);
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Feedback</h1>
           <p className="muted">Found a bug or want something added? It goes straight to the person who builds R.S..</p>
         </div>
-      </header>
+      </ChapterHeading>
 
       <form className="panel stack" style={{ padding: 22 }} onSubmit={submit}>
         <div className="seg" role="radiogroup" aria-label="Type">
@@ -92,3 +94,4 @@ export default function FeedbackPage() {
     </>
   );
 }
+

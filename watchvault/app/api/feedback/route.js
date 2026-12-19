@@ -10,7 +10,10 @@ const KIND = { bug: 'Bug', idea: 'Feature idea', other: 'Feedback' };
 export async function POST(req) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token || !base() || !anon()) return Response.json({ error: 'Sign in to send feedback.' }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const raw=await req.text().catch(()=> '');
+  if(raw.length>16000)return Response.json({error:'Request too large'},{status:413});
+  let body;try{body=JSON.parse(raw)}catch{return Response.json({error:'Bad request'},{status:400})}
+  if(!body||typeof body!=='object'||Array.isArray(body))return Response.json({error:'Bad request'},{status:400});
   const message = String(body.message || '').trim().slice(0, 5000);
   if (!message) return Response.json({ error: 'Write a few words first.' }, { status: 400 });
   const kind = ['bug', 'idea', 'other'].includes(body.kind) ? body.kind : 'other';
@@ -46,3 +49,4 @@ export async function POST(req) {
   }
   return Response.json({ ok: true });
 }
+

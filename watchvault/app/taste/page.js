@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries, saveProfile } from '@/lib/store';
@@ -89,12 +91,12 @@ export default function TastePage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Taste</h1>
           <p className="muted">Your Taste DNA across every shelf, the people who share it, and how it has changed.</p>
         </div>
-      </header>
+      </ChapterHeading>
 
       <section className="panel taste-dna">
         <div className="stack-sm">
@@ -306,3 +308,4 @@ function Breakdown({ x, onClose }) {
     </section>
   );
 }
+

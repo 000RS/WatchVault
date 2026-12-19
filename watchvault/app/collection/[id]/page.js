@@ -1,4 +1,5 @@
 'use client';
+import { EditorialFeature } from '@/components/EditorialWorkspace';
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -35,7 +36,7 @@ export default function CollectionPage() {
           <Icon.Back width={16} height={16} /> Back
         </button>
       </div>
-      <section className="title-hero" style={{ gridTemplateColumns: '1fr' }}>
+      <EditorialFeature className="title-hero" style={{ gridTemplateColumns: '1fr' }}>
         {c.backdrop && (
           <div className="title-backdrop" aria-hidden="true">
             <img src={c.backdrop} alt="" />
@@ -55,7 +56,7 @@ export default function CollectionPage() {
             </div>
           )}
         </div>
-      </section>
+      </EditorialFeature>
       {ask && <AskPanel starter={`Help me plan how to watch the ${c.name}. I've seen ${seen} of ${released.length}. Ask me anything you need, then suggest an order.`} />}
       <ol className="order">
         {c.parts.map((p, i) => (
@@ -68,3 +69,4 @@ export default function CollectionPage() {
     </>
   );
 }
+

@@ -7,6 +7,7 @@ import { genreIdsFor, isScreen, kindOf } from './categories';
 import { normalizeTmdb, tmdb, REGION } from './catalog';
 import { trendingShelf } from './shelves';
 import { getStoreEntries } from './store';
+import { rankRecommendations, identity } from './recommend.mjs';
 
 export const MOOD_GENRES = {
   funny: ['Comedy', 'Animation', 'Family', 'Humor', 'Comedy & Humor', 'Slice of Life'],
@@ -50,7 +51,7 @@ function fitsMood(item, mood) {
 function fitsTime(item, minutes) {
   if (!minutes) return true;
   const t = item.media_type || item.mediaType;
-  if (t === 'movie') return !item.runtime || item.runtime <= minutes + 10;
+  if (t === 'movie') {const remaining=item.runtime*(1-Math.max(0,Math.min(100,Number(item.movie_progress_pct)||0))/100);return !item.runtime || remaining <= minutes;}
   if (t === 'tv' || t === 'anime') return !item.runtime || item.runtime <= minutes;
   if (t === 'game') return minutes >= 60;
   if (t === 'place' || t === 'event' || t === 'travel') return t !== 'travel' && minutes >= 60;
@@ -67,7 +68,7 @@ const reasonFor = (item, { mood, minutes, fromVault, company }) =>
     mood && fitsMood(item, mood) ? `fits a ${mood === 'mindbending' ? 'mind-bending' : mood} mood` : null,
     minutes && (item.media_type || item.mediaType) === 'movie' && item.runtime ? `${item.runtime} min` : null,
     minutes && ['tv', 'anime'].includes(item.media_type || item.mediaType) && item.runtime ? `${item.runtime}-min episodes` : null,
-    company === 'family' ? 'family-friendly' : null,
+    company === 'family' ? 'check the age rating before watching' : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -78,7 +79,7 @@ export function vaultPicks({ mood, minutes, doing = 'any', company, cheap }) {
   const all = getStoreEntries().filter((e) => (e.status === 'plan' || e.status === 'watching' || e.status === 'on_hold') && (!types || types.includes(e.media_type)));
   return all
     .filter((e) => fitsTime(e, minutes) && fitsCompany(e, company) && (!cheap || !['event', 'travel'].includes(e.media_type)))
-    .map((e) => ({ e, score: fitsMood(e, mood) * 2 + (e.status === 'watching' ? 0.6 : 0) + (e.favourite ? 0.3 : 0) + Math.random() * 0.8 }))
+    .map((e) => ({ e, score: fitsMood(e, mood) * 2 + (e.status === 'watching' ? 0.6 : 0) + (e.favourite ? 0.3 : 0) }))
     .sort((a, b) => b.score - a.score)
     .map(({ e }) => ({
       item: { source: e.source, sourceId: e.source_id, mediaType: e.media_type, title: e.title, poster: e.poster_url, year: e.year, category: e.category, genres: e.genres || [], meta: e.meta || {}, runtime: e.runtime },
@@ -96,9 +97,9 @@ export async function catalogPicks({ mood, minutes, doing = 'any', company, serv
     const media = minutes && minutes < 90 ? 'tv' : 'movie';
     const names = mood ? MOOD_GENRES[mood] : [];
     const ids = genreIdsFor(names.slice(0, 3), media);
-    const p = { sort_by: 'popularity.desc', 'vote_average.gte': '6.8', 'vote_count.gte': media === 'movie' ? '300' : '80', page: String(1 + Math.floor(Math.random() * 3)) };
+    const p = { sort_by: 'popularity.desc', 'vote_average.gte': '6.8', 'vote_count.gte': media === 'movie' ? '300' : '80', page: '1' };
     if (ids.length) p.with_genres = ids.join('|');
-    if (media === 'movie' && minutes) p['with_runtime.lte'] = String(minutes + 10);
+    if (media === 'movie' && minutes) p['with_runtime.lte'] = String(minutes);
     if (media === 'tv' && minutes) p['with_runtime.lte'] = String(Math.min(minutes, 60));
     if (company === 'family') p.without_genres = '27,53,80';
     if (services.length) Object.assign(p, { with_watch_providers: services.join('|'), watch_region: REGION, with_watch_monetization_types: 'flatrate|free|ads' });
@@ -115,18 +116,19 @@ export async function catalogPicks({ mood, minutes, doing = 'any', company, serv
     const moody = fit.filter((i) => fitsMood(i, mood));
     for (const i of (moody.length >= 3 ? moody : fit).slice(0, 8)) out.push({ item: i, why: moody.includes(i) ? `${k === 'book' ? 'reads' : 'fits'} the mood · trending` : 'trending now' });
   }
-  return out.sort(() => Math.random() - 0.5);
+  const byKey=new Map(out.map(x=>[identity(x.item),x]));
+  return rankRecommendations(out.map(x=>x.item),getStoreEntries(),{preference:'balanced',limit:60}).map(r=>({...byKey.get(identity(r.item)),why:[byKey.get(identity(r.item))?.why,r.reason].filter(Boolean).join(' · ')}));
 }
 
 /** The final three (or more): mostly from your vault, topped up from the catalogue, mixed across kinds. */
 export async function tonightPicks(opts, n = 6) {
   const fromVault = vaultPicks(opts).slice(0, Math.ceil(n / 2));
   const fresh = await catalogPicks(opts);
-  const seen = new Set(fromVault.map((x) => `${x.item.source}:${x.item.sourceId}`));
+  const seen = new Set(fromVault.map((x) => identity(x.item)));
   const mixed = [...fromVault];
   for (const f of fresh) {
     if (mixed.length >= n) break;
-    const k = `${f.item.source}:${f.item.sourceId}`;
+    const k = identity(f.item);
     if (!seen.has(k)) mixed.push(f), seen.add(k);
   }
   return mixed;
@@ -142,3 +144,4 @@ export function rouletteCandidates({ doing = 'any', minutes, mood }) {
 
 export const kindWord = (item) => ({ screen: 'Watch', book: 'Read', manga: 'Read', game: 'Play', music: 'Listen', podcast: 'Listen', place: 'Go', event: 'Go', travel: 'Plan', custom: 'Do' })[kindOf(item)] || 'Try';
 export { isScreen };
+

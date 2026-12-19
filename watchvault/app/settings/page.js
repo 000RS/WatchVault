@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AppearanceSwitch } from '@/components/Appearance';
+import { ChapterHeading } from '@/components/EditorialWorkspace';
 import Link from 'next/link';
 import { getSupabase } from '@/lib/supabase';
 import { saveProfile, useEntries } from '@/lib/store';
@@ -50,10 +52,12 @@ export default function SettingsPage() {
   const link = profile.username && typeof window !== 'undefined' ? `${window.location.origin}/u/${profile.username}` : null;
 
   return (
-    <div className="settings">
-      <h1 className="h-page">Settings</h1>
+    <div className="settings a9-settings">
+      <ChapterHeading><div className="head-text"><h1 className="h-page">Settings</h1><p className="muted">Make your archive work for you.</p></div></ChapterHeading>
+      <nav className="a9-settings-index" aria-label="Settings sections">{[['appearance','Appearance'],['profile','Profile'],['sharing','Sharing'],['feed','Feed'],['home','Custom home'],['data','Your data'],['account','Account']].map(([id,label])=><a key={id} href={'#'+id}>{label}</a>)}</nav>
+      <section id="appearance"><h2 className="group-title">Appearance</h2><div className="group"><div className="group-row"><div><b>Edition</b><span className="muted small">Immersive brings the editorial art and larger layouts. Essential keeps the same tools in a compact interface.</span></div><AppearanceSwitch large/></div></div></section>
 
-      <section>
+      <section id="profile">
         <h2 className="group-title">Profile</h2>
         <form
           className="group"
@@ -91,7 +95,7 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section>
+      <section id="sharing">
         <h2 className="group-title">Sharing</h2>
         <div className="group">
           <div className="group-row">
@@ -136,7 +140,7 @@ export default function SettingsPage() {
       <ServicesPicker profile={profile} />
       <GoalsEditor profile={profile} />
 
-      <section>
+      <section id="feed">
         <h2 className="group-title">Your feed</h2>
         <div className="group">
           <div className="group-row">
@@ -166,7 +170,7 @@ export default function SettingsPage() {
 
       <MenuSettings />
 
-      <section>
+      <section id="home">
         <h2 className="group-title">Home page</h2>
         <div className="group">
           {sections.map((s, i) => {
@@ -196,7 +200,7 @@ export default function SettingsPage() {
             );
           })}
           <div className="group-row">
-            <span className="muted small">The titles at the top of Home come from your overall top list.</span>
+            <span className="muted small">These preferences apply to your customised original home, available under All tools.</span>
             <Link href="/top" className="btn sm">
               Edit top lists
             </Link>
@@ -206,7 +210,7 @@ export default function SettingsPage() {
 
       <DataTools entries={entries || []} />
 
-      <section>
+      <section id="account">
         <h2 className="group-title">Account</h2>
         <div className="group">
           <div className="group-row">
@@ -226,7 +230,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section>
+      <section id="about">
         <h2 className="group-title">About</h2>
         <div className="group">
           <div className="group-row">
@@ -253,7 +257,7 @@ function DataTools({ entries }) {
   const [exporting, setExporting] = useState(false);
 
   return (
-    <section className="stack">
+    <section id="data" className="stack">
       <h2 className="group-title">Your data</h2>
       <LinkAnimeBanner />
       <TidyUp always />
@@ -292,3 +296,4 @@ function DataTools({ entries }) {
     </section>
   );
 }
+

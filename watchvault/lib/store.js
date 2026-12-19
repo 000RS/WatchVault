@@ -18,6 +18,9 @@ const state = {
 };
 const listeners = new Set();
 let snapshot = { ...state };
+let epoch=0;
+const same=(owner,generation)=>state.userId===owner&&epoch===generation;
+const clearCache=owner=>{if(owner)try{localStorage.removeItem(cacheKey(owner))}catch{}};
 
 function emit() {
   state.version++;
@@ -43,7 +46,8 @@ function persist() {
 export const getStoreEntries = () => state.entries || [];
 
 export function initStore(userId) {
-  if (state.userId === userId && state.entries) return;
+  if (state.userId === userId) return;
+  cancelPending();clearCache(state.userId);epoch++;state.error=null;state.refreshing=false;
   state.userId = userId;
   state.entries = null;
   state.profile = null;
@@ -62,6 +66,7 @@ export function initStore(userId) {
 }
 
 export function clearStore() {
+  cancelPending();clearCache(state.userId);epoch++;state.error=null;state.refreshing=false;
   state.userId = null;
   state.entries = null;
   state.profile = null;
@@ -71,39 +76,36 @@ export function clearStore() {
 let refreshing = null;
 export function refresh() {
   if (!state.userId) return Promise.resolve();
-  if (!refreshing) refreshing = doRefresh().finally(() => (refreshing = null));
-  return refreshing;
+  const owner=state.userId,generation=epoch;
+  if(refreshing?.generation===generation)return refreshing.promise;
+  const job={generation,promise:null};
+  job.promise=doRefresh(owner,generation).finally(()=>{if(refreshing===job)refreshing=null});
+  refreshing=job;return job.promise;
 }
-
-async function doRefresh() {
-  state.refreshing = true;
-  emit();
-  try {
-    const fresh = await fetchList();
-    // Keep any change still waiting to save, so a background sync never undoes a tap.
-    if (pending.size) {
-      const local = new Map((state.entries || []).map((e) => [e.id, e]));
-      state.entries = fresh.map((e) => (pending.has(e.id) && local.get(e.id) ? local.get(e.id) : e));
-    } else state.entries = fresh;
-    state.error = null;
-    persist();
-  } catch (e) {
-    state.error = e.message;
-  } finally {
-    state.refreshing = false;
-    emit();
-  }
+async function doRefresh(owner,generation) {
+  state.refreshing=true;emit();
+  try{
+    const fresh=await fetchList(owner);
+    if(!same(owner,generation))return;
+    const local=new Map((state.entries||[]).map(e=>[e.id,e]));
+    state.entries=fresh.map(e=>(pending.has(e.id)||inFlight.has(e.id))&&local.get(e.id)?local.get(e.id):e);
+    for(const e of local.values())if(String(e.id).startsWith('tmp-')&&!state.entries.some(x=>keyOfEntry(x)===keyOfEntry(e)))state.entries.push(e);
+    state.error=null;persist();
+  }catch(e){if(same(owner,generation))state.error=e.message}
+  finally{if(same(owner,generation)){state.refreshing=false;emit()}}
 }
 
 /* ---------------- Profile ---------------- */
 
 export async function loadProfile() {
-  const sb = getSupabase();
-  if (!sb || !state.userId) return;
-  const { data, error } = await sb.from('profiles').select('*').eq('id', state.userId).maybeSingle();
+  const sb=getSupabase(),owner=state.userId,generation=epoch;
+  if(!sb||!owner)return;
+  const {data,error}=await sb.from('profiles').select('*').eq('id',owner).maybeSingle();
+  if(!same(owner,generation))return;
   if (error) return; // v2 tables not created yet; the app runs without a profile
   if (!data) {
-    const { data: created } = await sb.from('profiles').upsert({ id: state.userId }).select().maybeSingle();
+    const { data: created } = await sb.from('profiles').upsert({id:owner}).select().maybeSingle();
+    if(!same(owner,generation))return;
     state.profile = created || null;
   } else state.profile = data;
   persist();
@@ -111,11 +113,13 @@ export async function loadProfile() {
 }
 
 export async function saveProfile(patch) {
-  const sb = getSupabase();
-  const before = state.profile;
+  const sb=getSupabase(),owner=state.userId,generation=epoch;
+  if(!sb||!owner)throw new Error('Sign in to save profile.');
+  const before=state.profile;
   state.profile = { ...(state.profile || {}), ...patch };
   emit();
-  const { data, error } = await sb.from('profiles').upsert({ id: state.userId, ...patch }).select().single();
+  const { data, error } = await sb.from('profiles').upsert({ ...patch,id:owner }).select().single();
+  if(!same(owner,generation))return data;
   if (error) {
     state.profile = before;
     emit();
@@ -135,7 +139,7 @@ function replaceLocal(rows) {
   const byId = new Map((state.entries || []).map((e) => [e.id, e]));
   for (const r of rows) {
     // Drop any optimistic placeholder for the same title
-    for (const [id, e] of byId) if (id.startsWith('tmp-') && keyOfEntry(e) === keyOfEntry(r)) byId.delete(id);
+    for (const [id, e] of byId) if (String(id).startsWith('tmp-') && keyOfEntry(e) === keyOfEntry(r)) byId.delete(id);
     byId.set(r.id, r);
   }
   state.entries = [...byId.values()].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
@@ -143,18 +147,21 @@ function replaceLocal(rows) {
 
 /** Add or replace one title. Shows instantly, saves in the background. */
 export async function saveEntry(row) {
+  const owner=state.userId,generation=epoch;if(!owner)throw new Error('Sign in to save.');
   const now = new Date().toISOString();
   const existing = (state.entries || []).find((e) => keyOfEntry(e) === keyOfEntry(row));
   const optimistic = { ...(existing || { id: `tmp-${Math.random().toString(36).slice(2)}`, created_at: now }), ...row, updated_at: now };
   replaceLocal([optimistic]);
   emit();
   try {
-    const saved = await insertOrUpdate(row);
+    const saved = await insertOrUpdate(row,owner);
+    if(!same(owner,generation))return saved;
     replaceLocal([saved]);
     persist();
     emit();
     return saved;
   } catch (e) {
+    if(!same(owner,generation))throw e;
     state.entries = (state.entries || []).filter((x) => x.id !== optimistic.id);
     if (existing) replaceLocal([existing]);
     emit();
@@ -163,7 +170,9 @@ export async function saveEntry(row) {
 }
 
 export async function saveEntries(rows) {
-  const saved = await insertMany(rows);
+  const owner=state.userId,generation=epoch;if(!owner)throw new Error('Sign in to save.');
+  const saved = await insertMany(rows,owner);
+  if(!same(owner,generation))return saved;
   replaceLocal(saved);
   persist();
   emit();
@@ -171,47 +180,58 @@ export async function saveEntries(rows) {
 }
 
 // Quick edits are batched per title so tapping +1 five times sends one save.
-const pending = new Map();
-export function updateEntry(id, patch, { delay = 450 } = {}) {
-  const before = (state.entries || []).find((e) => e.id === id);
-  if (!before) return Promise.resolve();
-  replaceLocal([{ ...before, ...patch, updated_at: new Date().toISOString() }]);
-  emit();
-  if (String(id).startsWith('tmp-')) return Promise.resolve();
-
-  const p = pending.get(id) || { patch: {}, timer: null, resolvers: [], original: before };
-  Object.assign(p.patch, patch);
-  clearTimeout(p.timer);
-  pending.set(id, p);
-  return new Promise((resolve, reject) => {
-    p.resolvers.push({ resolve, reject });
-    p.timer = setTimeout(async () => {
-      pending.delete(id);
-      try {
-        const saved = await patchRow(id, p.patch);
-        replaceLocal([saved]);
-        persist();
-        emit();
-        p.resolvers.forEach((r) => r.resolve(saved));
-      } catch (e) {
-        replaceLocal([p.original]);
-        emit();
-        p.resolvers.forEach((r) => r.reject(e));
-      }
-    }, delay);
-  });
+const pending=new Map(),inFlight=new Map();
+function cancelPending(){
+  for(const p of pending.values()){clearTimeout(p.timer);p.resolvers.forEach(r=>r.reject(new Error('Your account changed. Changes not yet saved were cancelled.')))}
+  pending.clear();inFlight.clear();viewMemory.clear();
 }
-
+export function updateEntry(id,patch,{delay=450}={}){
+ const before=(state.entries||[]).find(e=>e.id===id);
+ if(!before||!state.userId)return Promise.resolve();
+ const owner=state.userId,generation=epoch;
+ replaceLocal([{...before,...patch,updated_at:new Date().toISOString()}]);emit();
+ if(String(id).startsWith('tmp-'))return Promise.resolve();
+ const p=pending.get(id)||{patch:{},timer:null,resolvers:[],original:before,owner,generation};
+ Object.assign(p.patch,patch);clearTimeout(p.timer);pending.set(id,p);
+ return new Promise((resolve,reject)=>{
+  p.resolvers.push({resolve,reject});
+  p.timer=setTimeout(()=>{
+   if(pending.get(id)!==p)return;
+   pending.delete(id);
+   const earlier=inFlight.get(id);
+   const run=Promise.resolve(earlier).catch(()=>{}).then(async()=>{
+    if(!same(owner,generation))throw new Error('Your account changed.');
+    return patchRow(id,p.patch,owner);
+   });
+   inFlight.set(id,run);
+   run.then(saved=>{
+     if(same(owner,generation)){
+      // Do not let an older response overwrite a newer optimistic edit.
+      const later=pending.get(id);
+      if(inFlight.get(id)===run)replaceLocal([{...saved,...(later?.patch||{})}]);
+      persist();emit();
+     }
+     p.resolvers.forEach(r=>r.resolve(saved));
+   },error=>{
+     if(same(owner,generation)&&inFlight.get(id)===run&&!pending.has(id)){replaceLocal([p.original]);emit();refresh()}
+     p.resolvers.forEach(r=>r.reject(error));
+   }).finally(()=>{if(inFlight.get(id)===run)inFlight.delete(id)});
+  },delay);
+ });
+}
 export async function updateMany(ids, patch) {
+  const owner=state.userId,generation=epoch;if(!owner)throw new Error('Sign in to save.');
   const before = (state.entries || []).filter((e) => ids.includes(e.id));
   replaceLocal(before.map((e) => ({ ...e, ...patch, updated_at: new Date().toISOString() })));
   emit();
   try {
-    const saved = await patchRows(ids, patch);
+    const saved = await patchRows(ids, patch,owner);
+    if(!same(owner,generation))return;
     replaceLocal(saved);
     persist();
     emit();
   } catch (e) {
+    if(!same(owner,generation))throw e;
     replaceLocal(before);
     emit();
     throw e;
@@ -219,13 +239,15 @@ export async function updateMany(ids, patch) {
 }
 
 export async function removeEntries(ids) {
+  const owner=state.userId,generation=epoch;if(!owner)throw new Error('Sign in to remove.');
   const before = state.entries;
   state.entries = (state.entries || []).filter((e) => !ids.includes(e.id));
   emit();
   try {
-    await deleteRows(ids.filter((id) => !String(id).startsWith('tmp-')));
-    persist();
+    await deleteRows(ids.filter((id) => !String(id).startsWith('tmp-')),owner);
+    if(same(owner,generation))persist();
   } catch (e) {
+    if(!same(owner,generation))throw e;
     state.entries = before;
     emit();
     throw e;
@@ -345,3 +367,4 @@ export function startAutoSync() {
   window.addEventListener('online', () => sync(true));
   setInterval(() => sync(true), 120000);
 }
+

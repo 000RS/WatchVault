@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useRef, useState } from 'react';
 import { useEntries } from '@/lib/store';
 import { searchEverything } from '@/lib/catalog';
@@ -33,12 +35,12 @@ export default function AddPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Add</h1>
           <p className="muted">No searching: say what you watched, show a screenshot, or share a link straight to R.S..</p>
         </div>
-      </header>
+      </ChapterHeading>
       <div className="tabs add-tabs" role="tablist">
         {MODES.map((m) => (
           <button key={m.id} role="tab" aria-selected={mode === m.id} className={`tab-btn ${mode === m.id ? 'on' : ''}`} onClick={() => setMode(m.id)}>
@@ -373,3 +375,4 @@ function FromLink({ shared }) {
     </section>
   );
 }
+

@@ -44,7 +44,7 @@ export function VaultHero({ profile, entries, topLists, actions, isSelf }) {
   const heading = isSelf ? (name ? `${firstWord(name)}'s Vault` : 'Your Vault') : `${firstWord(name || 'Their')}'s Vault`;
 
   return (
-    <section className="vault-hero">
+    <section className="vault-hero a9-profile-hero">
       <div className="stack">
         {profile?.username && (
           <div className="vault-meta">
@@ -215,3 +215,4 @@ export function TasteCard({ entries, isSelf = true }) {
     </section>
   );
 }
+

@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -108,7 +110,7 @@ export default function StatsPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Stats</h1>
           <p className="lede">
@@ -119,7 +121,7 @@ export default function StatsPage() {
         <Link href={`/wrapped/${thisYear}`} className="btn sm primary">
           Your {thisYear} Wrapped
         </Link>
-      </header>
+      </ChapterHeading>
 
       <div className="toolbar filter-bar" aria-label="Filter every chart">
         <select id="st-period" className="select" value={f.period} onChange={set('period')} aria-label="Period">
@@ -725,4 +727,5 @@ function Canon({ entries, benchmarks, scope }) {
     </section>
   );
 }
+
 

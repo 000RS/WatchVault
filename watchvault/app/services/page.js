@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries, saveProfile } from '@/lib/store';
@@ -71,7 +73,7 @@ export default function ServicesPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">My services</h1>
           <p className="muted">Which streaming services carry what you want to watch, in your country. Prices stay on this device.</p>
@@ -84,7 +86,7 @@ export default function ServicesPage() {
             + Watching
           </button>
         </div>
-      </header>
+      </ChapterHeading>
 
       {!pool.length && <p className="notice">Nothing in Plan to watch yet. Save a few films or series and come back.</p>}
       {progress && (
@@ -186,3 +188,4 @@ export default function ServicesPage() {
     </>
   );
 }
+

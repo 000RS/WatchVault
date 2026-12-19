@@ -36,6 +36,8 @@ async function signedIn(request) {
   if (!url || !anon) return false;
   const res = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${token}` } }).catch(() => null);
   if (res?.ok) {
+    for(const [k,exp] of okTokens)if(exp<Date.now())okTokens.delete(k);
+    if(okTokens.size>=500)okTokens.delete(okTokens.keys().next().value);
     okTokens.set(token, Date.now() + 5 * 60 * 1000);
     return true;
   }
@@ -204,7 +206,10 @@ export async function POST(request) {
   if (!(await signedIn(request))) return Response.json({ error: 'Sign in to use the guide.' }, { status: 401 });
   let body;
   try {
-    body = await request.json();
+    const raw=await request.text();
+    if(raw.length>3400000)return Response.json({error:'Request too large'},{status:413});
+    body=JSON.parse(raw);
+    if(!body||typeof body!=='object'||Array.isArray(body))return Response.json({error:'Bad request'},{status:400});
   } catch {
     return Response.json({ error: 'Bad request' }, { status: 400 });
   }
@@ -358,3 +363,4 @@ They said: ${JSON.stringify(said)}`,
     return Response.json({ error: e.message || 'The guide is unavailable right now.' }, { status: 502 });
   }
 }
+

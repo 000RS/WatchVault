@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { battlesFor, challengeProgress, createBattle, createChallenge, deleteBattle, leaveChallenge, myChallenges, voteBattle } from '@/lib/social4';
@@ -27,12 +29,12 @@ export default function TogetherPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Together</h1>
           <p className="muted">Decide, compete and discover with your friends.</p>
         </div>
-      </header>
+      </ChapterHeading>
       {error && <p className="notice">{error}</p>}
       <div className="together-doors">
         <Link href="/swipe?mode=group" className="vault-shelf">
@@ -313,3 +315,4 @@ function Challenges({ me, friends, names, entries }) {
     </section>
   );
 }
+

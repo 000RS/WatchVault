@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries } from '@/lib/store';
@@ -58,7 +60,7 @@ export default function DiaryPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Diary</h1>
           <p className="muted">Every day you watched something. Episodes, finishes and rewatches log themselves as you tick them.</p>
@@ -75,7 +77,7 @@ export default function DiaryPage() {
             Log a watch
           </button>
         </div>
-      </header>
+      </ChapterHeading>
 
       {adding && (
         <LogForm
@@ -237,3 +239,4 @@ function LogForm({ entries, onDone }) {
     </div>
   );
 }
+

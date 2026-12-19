@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { myLists, saveList } from '@/lib/social4';
@@ -33,12 +35,12 @@ export default function ListsPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Lists</h1>
           <p className="muted">Make lists for anything: themes, moods, rankings, recommendations for a friend. Public lists show on your profile.</p>
         </div>
-      </header>
+      </ChapterHeading>
       {error && <p className="notice">{error}</p>}
       <form
         className="toolbar"
@@ -71,3 +73,4 @@ export default function ListsPage() {
     </>
   );
 }
+

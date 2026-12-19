@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { addBlendItem, blendFull, leaveBlend, removeBlendItem, setBlendWatched, voteBlendItem } from '@/lib/social4';
@@ -96,7 +98,7 @@ export default function BlendPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">{b.name}</h1>
           <p className="muted">{b.members.map((m) => displayName(m)).join(', ')}</p>
@@ -111,7 +113,7 @@ export default function BlendPage() {
         >
           {owner ? 'Delete blend' : 'Leave blend'}
         </button>
-      </header>
+      </ChapterHeading>
 
       {pickTonight && score(pickTonight) > 0 && (
         <section className="panel tonight">
@@ -208,3 +210,4 @@ export default function BlendPage() {
     </>
   );
 }
+

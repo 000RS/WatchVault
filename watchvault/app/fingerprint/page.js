@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEntries } from '@/lib/store';
 import { LANGUAGES } from '@/lib/catalog';
@@ -69,12 +71,12 @@ export default function FingerprintPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Story Fingerprint</h1>
           <p className="muted">Every story has a fingerprint: the elements it&apos;s made of. Yours comes from everything you've watched. Explore others, or make your own, and see what fits.</p>
         </div>
-      </header>
+      </ChapterHeading>
       <div className="tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab-btn ${tab === t.id ? 'on' : ''}`} onClick={() => setTab(t.id)}>
@@ -366,3 +368,4 @@ function MakeFingerprint({ start, saved, profile, onSaved }) {
     </>
   );
 }
+

@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useMemo, useState } from 'react';
 import { useEntries } from '@/lib/store';
 import { examine, fixBehind, fixOver, fixPlanned, mergePair, pairKey } from '@/lib/doctor';
@@ -39,12 +41,12 @@ export default function DoctorPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">Vault Doctor</h1>
           <p className="muted">Checks your {entries.length.toLocaleString()} titles for copies, wrong progress and missing details. Nothing changes until you press a button.</p>
         </div>
-      </header>
+      </ChapterHeading>
 
       <div className="doctor-summary">
         {[
@@ -175,3 +177,4 @@ function Check({ title, hint, list, action, onFix, busy }) {
     </div>
   );
 }
+

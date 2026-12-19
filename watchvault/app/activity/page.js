@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { fetchActivity } from '@/lib/social';
@@ -33,12 +35,12 @@ export default function ActivityPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">History</h1>
           <p className="muted">Everything you added and changed, newest first.</p>
         </div>
-      </header>
+      </ChapterHeading>
       {error && <p className="notice error">{error}</p>}
       {rows && rows.length === 0 && (
         <div className="empty">
@@ -60,3 +62,4 @@ export default function ActivityPage() {
     </>
   );
 }
+

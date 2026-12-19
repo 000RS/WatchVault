@@ -1,5 +1,7 @@
 'use client';
 
+import { ChapterHeading } from '@/components/EditorialWorkspace';
+
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries, restoreScroll, viewMemory } from '@/lib/store';
@@ -230,7 +232,7 @@ export default function ListPage() {
 
   return (
     <>
-      <header className="page-head">
+      <ChapterHeading>
         <div className="head-text">
           <h1 className="h-page">My Vault</h1>
           <p className="muted">
@@ -246,7 +248,7 @@ export default function ListPage() {
             <Icon.Download width={16} height={16} /> Export
           </button>
         </div>
-      </header>
+      </ChapterHeading>
 
       <LinkAnimeBanner />
       <TidyUp />
@@ -462,3 +464,4 @@ function Group({ name, list, selecting, selected, onToggle }) {
     </section>
   );
 }
+
