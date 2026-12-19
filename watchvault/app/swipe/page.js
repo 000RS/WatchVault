@@ -235,7 +235,7 @@ function Room({ room, onLeave }) {
             className="btn sm"
             onClick={() =>
               navigator.share
-                ? navigator.share({ title: 'Swipe with me on WatchVault', text: `Join my room: ${room.code}`, url: link }).catch(() => {})
+                ? navigator.share({ title: 'Swipe with me on R.S.', text: `Join my room: ${room.code}`, url: link }).catch(() => {})
                 : navigator.clipboard.writeText(link).then(() => toast('Invite link copied'))
             }
           >

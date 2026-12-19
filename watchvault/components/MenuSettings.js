@@ -1,6 +1,6 @@
 'use client';
 
-import { DEFAULT_PINNED, PAGES } from './AppShell';
+import { DEFAULT_HIDDEN, DEFAULT_PINNED, PAGES } from './AppShell';
 import { prefsOf, savePrefs } from '@/lib/prefs';
 import { useProfile } from '@/lib/store';
 import { toast } from '@/lib/toast';
@@ -11,7 +11,7 @@ export default function MenuSettings() {
   const profile = useProfile();
   const m = prefsOf(profile).menu || {};
   const pinned = (m.pinned || DEFAULT_PINNED).filter((h) => h !== '/');
-  const hidden = new Set(m.hidden || []);
+  const hidden = new Set(m.hidden || DEFAULT_HIDDEN);
   const save = (menu, msg) => savePrefs(profile, { menu: { pinned, hidden: [...hidden], ...menu } }).then(() => msg && toast(msg), (e) => toast(e.message, { kind: 'error' }));
   const move = (h, by) => {
     const i = pinned.indexOf(h), j = i + by;

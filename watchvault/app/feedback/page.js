@@ -45,7 +45,7 @@ export default function FeedbackPage() {
       <header className="page-head">
         <div className="head-text">
           <h1 className="h-page">Feedback</h1>
-          <p className="muted">Found a bug or want something added? It goes straight to the person who builds WatchVault.</p>
+          <p className="muted">Found a bug or want something added? It goes straight to the person who builds R.S..</p>
         </div>
       </header>
 

@@ -8,6 +8,7 @@ import { askGuide, useAiEnabled } from './Ask';
 import { useEntries, viewMemory } from '@/lib/store';
 import { SHELF_KINDS, searchAll, searchShelf, shelfKind, trendingShelf } from '@/lib/shelves';
 import CustomAdd from './CustomAdd';
+import AutoMore from './AutoMore';
 import { dubOf, isAnime, whenDubsReady } from '@/lib/dubs';
 
 export const COUNTRIES = [
@@ -272,19 +273,8 @@ export default function SearchResults({ q, f, onPick }) {
           ))}
           {busy && Array.from({ length: res ? 6 : 12 }, (_, i) => <div key={i} className="skeleton" />)}
         </div>
-        {mineCount > 0 && (
-          <button className="as-text-link small" style={{ justifySelf: 'start' }} onClick={() => setShowMine(!showMine)}>
-            {showMine ? `Hide the ${mineCount} already in your vault` : `${mineCount} more already in your vault: show them`}
-          </button>
-        )}
         {res?.note && <p className="hint">{res.note}</p>}
-        {!term && res?.more && !busy && (
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="btn" onClick={more}>
-              Show more
-            </button>
-          </div>
-        )}
+        <AutoMore active={!term && Boolean(res?.more)} busy={busy} onMore={more} />
       </section>
 
       {res?.shelves &&

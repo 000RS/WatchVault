@@ -330,8 +330,8 @@ async function shareCard(s, { year, partial, name }) {
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#2a1418');
-  g.addColorStop(0.55, '#141215');
-  g.addColorStop(1, '#0e0d0f');
+  g.addColorStop(0.55, '#141028');
+  g.addColorStop(1, '#07070f');
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
   const load = (src) =>
@@ -344,7 +344,7 @@ async function shareCard(s, { year, partial, name }) {
       im.src = src;
     });
   const font = (w, px) => `${w} ${px}px Manrope, system-ui, sans-serif`;
-  x.fillStyle = '#e2858d';
+  x.fillStyle = '#b9a3ff';
   x.font = font(700, 34);
   x.fillText(`WATCHVAULT · ${year} WRAPPED${partial ? ' SO FAR' : ''}`.toUpperCase(), 80, 150);
   x.fillStyle = '#f1ece8';
@@ -366,7 +366,7 @@ async function shareCard(s, { year, partial, name }) {
     x.font = font(600, 34);
     x.fillText(l, cx, cy + 52);
   });
-  x.fillStyle = '#e2858d';
+  x.fillStyle = '#b9a3ff';
   x.font = font(700, 32);
   x.fillText('MOST WATCHED', 80, 900);
   const top = s.titles.slice(0, 5);
@@ -405,7 +405,7 @@ async function shareCard(s, { year, partial, name }) {
   const file = new File([blob], `watchvault-wrapped-${year}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: `My ${year} on WatchVault` });
+      await navigator.share({ files: [file], title: `My ${year} on R.S.` });
       return;
     } catch {
       /* cancelled: fall through to download */

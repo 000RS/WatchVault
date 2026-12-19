@@ -52,7 +52,16 @@ export function VaultHero({ profile, entries, topLists, actions, isSelf }) {
             <span className="muted">@{profile.username}</span>
           </div>
         )}
-        <h1 className="h-display">{heading}</h1>
+        <span className="chapter-kicker">
+          {isSelf ? 'Your archive' : `${firstWord(name || 'Their')}'s archive`} · Volume {s.watchedCount.toLocaleString()}
+        </span>
+        {isSelf ? (
+          <h1 className="h-display">
+            Welcome back <em>to your world.</em>
+          </h1>
+        ) : (
+          <h1 className="h-display">{heading}</h1>
+        )}
         {profile?.bio && <p className="lede">{profile.bio}</p>}
         <div className="vault-facts">
           <span>

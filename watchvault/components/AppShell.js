@@ -26,18 +26,14 @@ function Ambient() {
 }
 
 export function BrandMark() {
+  // R.S. bookplate: a serif monogram inside a brass double ring
   return (
     <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="wv-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#e2858d" />
-          <stop offset="0.5" stopColor="#c9545f" />
-          <stop offset="1" stopColor="#8f2f3c" />
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="14.5" fill="none" stroke="url(#wv-gold)" strokeWidth="1.2" />
-      <circle cx="16" cy="16" r="11" fill="none" stroke="url(#wv-gold)" strokeWidth="0.6" opacity="0.6" />
-      <path d="M9 11.5 12.2 21l3.8-7.6 3.8 7.6L23 11.5" fill="none" stroke="url(#wv-gold)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="15" fill="#13201a" stroke="#c9a96e" strokeWidth="1" />
+      <circle cx="16" cy="16" r="12.6" fill="none" stroke="#c9a96e" strokeWidth="0.5" opacity="0.6" />
+      <text x="16" y="20.4" textAnchor="middle" fontFamily="'Cormorant Garamond', Georgia, serif" fontWeight="600" fontSize="12.5" fill="#e6cc96">
+        RS
+      </text>
     </svg>
   );
 }
@@ -69,14 +65,16 @@ export const PAGES = [
   { href: '/settings', label: 'Settings', icon: Icon.Settings, fixed: true },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message, fixed: true },
 ];
-export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/tonight', '/stats'];
+export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/stats'];
+// Out of the menu unless you bring them back (Settings → Your menu)
+export const DEFAULT_HIDDEN = ['/tonight', '/together'];
 const ADMIN = { href: '/admin/feedback', label: 'Feedback inbox', icon: Icon.Inbox };
 
 /** { pinned, others } for this person's menu. */
 export function menuFor(profile) {
   const m = prefsOf(profile).menu || {};
   const byHref = new Map(PAGES.map((p) => [p.href, p]));
-  const hidden = new Set((m.hidden || []).filter((h) => !byHref.get(h)?.fixed));
+  const hidden = new Set((m.hidden || DEFAULT_HIDDEN).filter((h) => !byHref.get(h)?.fixed));
   const pinnedHrefs = ['/', ...(m.pinned || DEFAULT_PINNED).filter((h) => h !== '/' && byHref.has(h) && !hidden.has(h))];
   const pinned = pinnedHrefs.map((h) => byHref.get(h));
   const others = PAGES.filter((p) => !pinnedHrefs.includes(p.href) && !hidden.has(p.href));
@@ -137,7 +135,7 @@ export default function AppShell({ children }) {
             <header className="public-bar">
               <Link href="/" className="brand">
                 <BrandMark />
-                WatchVault
+                R.S.
               </Link>
               <Link href="/" className="btn sm">
                 Sign in
@@ -193,7 +191,7 @@ function Frame({ children }) {
       <aside className="sidebar" aria-label="Main">
         <Link href="/" className="brand">
           <BrandMark />
-          WatchVault
+          R.S.
         </Link>
         <button className="side-search" onClick={() => window.dispatchEvent(new Event('wv:quickjump'))}>
           <Icon.Search width={16} height={16} />
@@ -280,7 +278,7 @@ function SignIn({ sb }) {
       <div className="auth-art" aria-hidden="true">
         <div className="auth-art-inner">
           <p className="auth-kicker">
-            <BrandMark /> WatchVault
+            <BrandMark /> R.S.
           </p>
           <p className="auth-line">Every story you&apos;ve ever loved, kept beautifully.</p>
         </div>

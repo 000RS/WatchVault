@@ -659,7 +659,8 @@ export const SEARCH_GENRES = GENRE_NAMES;
  * f = { type: all|movie|tv|anime, language, country, year, genre, page }
  */
 export async function discoverTitles({ type = 'all', language, country, year, genre, page = 1 }) {
-  const medias = type === 'movie' ? ['movie'] : type === 'tv' || type === 'anime' ? ['tv'] : ['movie', 'tv'];
+  // Anime means all of it: series and films
+  const medias = type === 'movie' ? ['movie'] : type === 'tv' ? ['tv'] : ['movie', 'tv'];
   const runs = medias.map(async (media) => {
     const p = { page: String(page), include_adult: 'false', sort_by: 'popularity.desc', 'vote_count.gte': media === 'movie' ? '15' : '5' };
     if (type === 'anime') Object.assign(p, { with_genres: '16', with_origin_country: 'JP' });

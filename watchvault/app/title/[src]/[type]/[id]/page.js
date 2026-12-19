@@ -103,9 +103,12 @@ export default function TitlePage() {
         )}
         <Poster src={view.poster} title={view.title} />
         <div className="stack">
-          <p className="muted">{CATEGORY_LABEL[entry?.category || view.category]}</p>
-          <h1 className="h-page">{view.title}</h1>
-          {title?.originalTitle && title.originalTitle !== title.title && <p className="muted">{title.originalTitle}</p>}
+          <span className="stamp">
+            Feature · {CATEGORY_LABEL[entry?.category || view.category]}
+            {view.year ? ` · ${view.year}` : ''}
+          </span>
+          <h1 className="h-page title-name">{view.title}</h1>
+          {title?.originalTitle && title.originalTitle !== title.title && <p className="title-sub">{title.originalTitle}</p>}
           <div className="title-facts">
             {facts.map((f) => (
               <span key={f}>{f}</span>

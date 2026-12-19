@@ -57,7 +57,7 @@ export default function MapView({ points, onPick, height = 420 }) {
     const ll = [];
     for (const p of points) {
       if (p.lat == null || p.lon == null) continue;
-      const m = L.circleMarker([p.lat, p.lon], { radius: 7, weight: 2, color: '#fbf4f1', fillColor: p.done ? '#7fae8e' : '#c9545f', fillOpacity: 0.95 });
+      const m = L.circleMarker([p.lat, p.lon], { radius: 7, weight: 2, color: '#fbf4f1', fillColor: p.done ? '#6fd3a0' : '#8b5cf6', fillOpacity: 0.95 });
       m.bindTooltip(`<b>${escapeHtml(p.label)}</b>${p.sub ? `<br>${escapeHtml(p.sub)}` : ''}`);
       if (onPick) m.on('click', () => onPick(p));
       m.addTo(layer.current);
