@@ -1,4 +1,4 @@
-# WatchVault
+# R.S. (formerly WatchVault)
 
 A personal vault for everything you watch: movies, series, anime and dramas from every country, tracked down to the episode. Share it with friends like a profile.
 

@@ -40,7 +40,7 @@ export default function BlendsPage() {
       <header className="page-head">
         <div className="head-text">
           <h1 className="h-page">Blends</h1>
-          <p className="muted">A shared watchlist with friends. WatchVault suggests what none of you have seen yet, everyone votes, and you pick tonight&apos;s watch together.</p>
+          <p className="muted">A shared watchlist with friends. R.S. suggests what none of you have seen yet, everyone votes, and you pick tonight&apos;s watch together.</p>
         </div>
         <button className="btn sm primary" onClick={() => setMaking(!making)}>
           New blend

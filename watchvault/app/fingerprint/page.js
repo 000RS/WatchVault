@@ -72,7 +72,7 @@ export default function FingerprintPage() {
       <header className="page-head">
         <div className="head-text">
           <h1 className="h-page">Story Fingerprint</h1>
-          <p className="muted">Every story has a fingerprint: the elements it&apos;s made of. Yours comes from what you love. Explore others, or make your own, and see what fits.</p>
+          <p className="muted">Every story has a fingerprint: the elements it&apos;s made of. Yours comes from everything you've watched. Explore others, or make your own, and see what fits.</p>
         </div>
       </header>
       <div className="tabs" role="tablist">

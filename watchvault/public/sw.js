@@ -1,4 +1,4 @@
-// WatchVault service worker: opens instantly and offline, and shows new-episode notifications.
+// R.S. service worker: opens instantly and offline, and shows new-episode notifications.
 const VERSION = 'wv-v4';
 const SHELL = ['/', '/list', '/explore', '/stats', '/icon-192.png'];
 
@@ -58,9 +58,9 @@ self.addEventListener('push', (e) => {
   try {
     d = e.data.json();
   } catch {
-    d = { title: 'WatchVault', body: e.data?.text() || '' };
+    d = { title: 'R.S.', body: e.data?.text() || '' };
   }
-  e.waitUntil(self.registration.showNotification(d.title || 'WatchVault', { body: d.body || '', icon: d.icon || '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/' }, tag: d.tag }));
+  e.waitUntil(self.registration.showNotification(d.title || 'R.S.', { body: d.body || '', icon: d.icon || '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/' }, tag: d.tag }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

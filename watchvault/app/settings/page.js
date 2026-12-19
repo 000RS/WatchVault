@@ -232,7 +232,7 @@ export default function SettingsPage() {
           <div className="group-row">
             <div>
               <b>Found a bug or want a feature?</b>
-              <span className="muted small">Send it straight to the person who builds WatchVault.</span>
+              <span className="muted small">Send it straight to the person who builds R.S..</span>
             </div>
             <Link href="/feedback" className="btn sm">
               Send feedback

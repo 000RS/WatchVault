@@ -116,7 +116,7 @@ export function exportRows(entries, { full = true, notes = false } = {}) {
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'list';
-export const fileName = (title, ext) => `watchvault-${slug(title)}-${stamp()}.${ext}`;
+export const fileName = (title, ext) => `rs-${slug(title)}-${stamp()}.${ext}`;
 
 function save(blob, name) {
   const a = document.createElement('a');
@@ -149,7 +149,7 @@ export async function xlsxBlob(rows, title) {
   ws['!autofilter'] = { ref: ws['!ref'] || 'A1' };
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'List');
-  const summary = XLSX.utils.aoa_to_sheet([['WatchVault export'], ['What', title], ['Titles', rows.length], ['Made', new Date().toLocaleString()]]);
+  const summary = XLSX.utils.aoa_to_sheet([['R.S. export'], ['What', title], ['Titles', rows.length], ['Made', new Date().toLocaleString()]]);
   summary['!cols'] = [{ wch: 18 }, { wch: 50 }];
   XLSX.utils.book_append_sheet(wb, summary, 'About');
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -178,14 +178,14 @@ export async function docxBlob(rows, title) {
     ],
   });
   const doc = new Document({
-    creator: 'WatchVault',
-    title: `WatchVault: ${title}`,
+    creator: 'R.S.',
+    title: `R.S.: ${title}`,
     sections: [
       {
         properties: { page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
         children: [
           new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: title })] }),
-          new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: `${rows.length} ${rows.length === 1 ? 'title' : 'titles'} · exported from WatchVault on ${new Date().toLocaleDateString()}`, color: '6B6B6B', size: 20 })] }),
+          new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: `${rows.length} ${rows.length === 1 ? 'title' : 'titles'} · exported from R.S. on ${new Date().toLocaleDateString()}`, color: '6B6B6B', size: 20 })] }),
           table,
           new Paragraph({ alignment: AlignmentType.LEFT, spacing: { before: 200 }, children: [new TextRun({ text: 'Need every column? Export as Excel or CSV.', color: '8A8A8A', size: 16 })] }),
         ],
@@ -219,8 +219,8 @@ function printable(text, font) {
 export async function pdfBlob(rows, title, originals = []) {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`WatchVault: ${title}`);
-  pdf.setCreator('WatchVault');
+  pdf.setTitle(`R.S.: ${title}`);
+  pdf.setCreator('R.S.');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const W = 842, H = 595, M = 36; // A4 landscape
@@ -240,7 +240,7 @@ export async function pdfBlob(rows, title, originals = []) {
     y = H - M;
     if (n === 1) {
       page.drawText(printable(title, bold) || 'My list', { x: M, y: y - 14, size: 18, font: bold, color: ink });
-      page.drawText(`${rows.length} ${rows.length === 1 ? 'title' : 'titles'} · WatchVault · ${new Date().toLocaleDateString()}`, { x: M, y: y - 30, size: 9, font, color: muted });
+      page.drawText(`${rows.length} ${rows.length === 1 ? 'title' : 'titles'} · R.S. · ${new Date().toLocaleDateString()}`, { x: M, y: y - 30, size: 9, font, color: muted });
       y -= 48;
     }
     page.drawRectangle({ x: M, y: y - line + 3, width: W - M * 2, height: line + 2, color: band });

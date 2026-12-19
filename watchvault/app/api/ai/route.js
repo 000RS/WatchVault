@@ -1,4 +1,4 @@
-// The WatchVault guide: a conversational helper built on Google's free Gemini API tier.
+// The R.S. guide: a conversational helper built on Google's free Gemini API tier.
 // It can look titles up, find franchise orders and streaming options, then show picks as cards.
 //
 // GET  /api/ai                → { enabled }
@@ -179,7 +179,7 @@ async function runTool(name, args, seen, cards) {
   return { error: 'Unknown tool' };
 }
 
-const SYSTEM = (list, hidden, services = []) => `You are the WatchVault guide: a warm, sharp friend who knows film and TV from every country (Hollywood, Bollywood and other Indian cinema, Pakistani and Turkish dramas, K-dramas, anime, animation and more).
+const SYSTEM = (list, hidden, services = []) => `You are the R.S. guide: a warm, sharp friend who knows film and TV from every country (Hollywood, Bollywood and other Indian cinema, Pakistani and Turkish dramas, K-dramas, anime, animation and more).
 
 How you talk:
 - Plain, natural and kind, like a person, never like a brochure. Short paragraphs. No headings.

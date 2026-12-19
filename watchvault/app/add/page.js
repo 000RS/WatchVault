@@ -36,7 +36,7 @@ export default function AddPage() {
       <header className="page-head">
         <div className="head-text">
           <h1 className="h-page">Add</h1>
-          <p className="muted">No searching: say what you watched, show a screenshot, or share a link straight to WatchVault.</p>
+          <p className="muted">No searching: say what you watched, show a screenshot, or share a link straight to R.S..</p>
         </div>
       </header>
       <div className="tabs add-tabs" role="tablist">
@@ -78,7 +78,7 @@ function useSpeech(onText) {
     };
     r.onerror = (e) => {
       setListening(false);
-      if (e.error === 'not-allowed') toast('Allow the microphone to talk to WatchVault', { kind: 'error' });
+      if (e.error === 'not-allowed') toast('Allow the microphone to talk to R.S.', { kind: 'error' });
     };
     r.onend = () => setListening(false);
     rec.current = r;
@@ -355,7 +355,7 @@ function FromLink({ shared }) {
       <div className="group">
         <div className="group-row" style={{ display: 'block' }}>
           <b>On your phone</b>
-          <p className="muted small">Install WatchVault (Share → Add to Home Screen, or Install app), then tap Share on any page in Netflix, YouTube, IMDb or your browser and pick WatchVault. It lands here with the title found. Sharing to apps works on Android; on iPhone, copy the link and paste it above.</p>
+          <p className="muted small">Install R.S. (Share → Add to Home Screen, or Install app), then tap Share on any page in Netflix, YouTube, IMDb or your browser and pick R.S.. It lands here with the title found. Sharing to apps works on Android; on iPhone, copy the link and paste it above.</p>
         </div>
         <div className="group-row" style={{ display: 'block' }}>
           <b>On your computer</b>
@@ -364,7 +364,7 @@ function FromLink({ shared }) {
             {origin && (
               // React won't render a javascript: link, so the bookmarklet's address is set directly
               <a className="btn sm" ref={(el) => el && el.setAttribute('href', bookmarklet)} onClick={(e) => (e.preventDefault(), toast('Drag it to your bookmarks bar instead of clicking'))}>
-                ＋ Save to WatchVault
+                ＋ Save to R.S.
               </a>
             )}
           </p>

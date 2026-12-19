@@ -1,19 +1,19 @@
 export default function manifest() {
   return {
-    name: 'WatchVault',
-    short_name: 'WatchVault',
-    description: 'Your anime, movies, series and dramas in one list.',
+    name: 'R.S.',
+    short_name: 'R.S.',
+    description: 'Everything you watch, in one place, with a fingerprint of your taste.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#111113',
-    theme_color: '#111113',
+    background_color: '#07070f',
+    theme_color: '#07070f',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
     ],
-    // Share a page from Netflix, YouTube, IMDb or a browser to WatchVault (Android) and it opens in Add.
+    // Share a page from Netflix, YouTube, IMDb or a browser to R.S. (Android) and it opens in Add.
     share_target: { action: '/add', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
     shortcuts: [
       { name: 'Add', url: '/add' },

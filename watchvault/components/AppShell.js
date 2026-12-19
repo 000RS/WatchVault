@@ -26,18 +26,21 @@ function Ambient() {
 }
 
 export function BrandMark() {
+  // R.S. monogram on an aurora ring
   return (
     <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
       <defs>
-        <linearGradient id="wv-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#e2858d" />
-          <stop offset="0.5" stopColor="#c9545f" />
-          <stop offset="1" stopColor="#8f2f3c" />
+        <linearGradient id="rs-aurora" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#a78bfa" />
+          <stop offset="0.55" stopColor="#ec4899" />
+          <stop offset="1" stopColor="#fb923c" />
         </linearGradient>
       </defs>
-      <circle cx="16" cy="16" r="14.5" fill="none" stroke="url(#wv-gold)" strokeWidth="1.2" />
-      <circle cx="16" cy="16" r="11" fill="none" stroke="url(#wv-gold)" strokeWidth="0.6" opacity="0.6" />
-      <path d="M9 11.5 12.2 21l3.8-7.6 3.8 7.6L23 11.5" fill="none" stroke="url(#wv-gold)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="14.5" fill="url(#rs-aurora)" opacity="0.16" />
+      <circle cx="16" cy="16" r="14.5" fill="none" stroke="url(#rs-aurora)" strokeWidth="1.4" />
+      <text x="16" y="20.6" textAnchor="middle" fontFamily="Sora, Manrope, sans-serif" fontWeight="800" fontSize="12.5" letterSpacing="-0.5" fill="url(#rs-aurora)">
+        RS
+      </text>
     </svg>
   );
 }
@@ -139,7 +142,7 @@ export default function AppShell({ children }) {
             <header className="public-bar">
               <Link href="/" className="brand">
                 <BrandMark />
-                WatchVault
+                R.S.
               </Link>
               <Link href="/" className="btn sm">
                 Sign in
@@ -195,7 +198,7 @@ function Frame({ children }) {
       <aside className="sidebar" aria-label="Main">
         <Link href="/" className="brand">
           <BrandMark />
-          WatchVault
+          R.S.
         </Link>
         <button className="side-search" onClick={() => window.dispatchEvent(new Event('wv:quickjump'))}>
           <Icon.Search width={16} height={16} />
@@ -282,7 +285,7 @@ function SignIn({ sb }) {
       <div className="auth-art" aria-hidden="true">
         <div className="auth-art-inner">
           <p className="auth-kicker">
-            <BrandMark /> WatchVault
+            <BrandMark /> R.S.
           </p>
           <p className="auth-line">Every story you&apos;ve ever loved, kept beautifully.</p>
         </div>
