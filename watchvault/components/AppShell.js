@@ -177,6 +177,21 @@ export default function AppShell({ children }) {
   );
 }
 
+// Route-specific visual chapters share one navigation and component system.
+function chapterFor(path) {
+  const segment = path.split('/')[1];
+  if (!segment) return 'home';
+  const chapters = {
+    list: 'vault', lists: 'vault', top: 'vault', doctor: 'vault', import: 'vault',
+    explore: 'explore', search: 'explore', perfect: 'explore', person: 'explore', studio: 'explore',
+    diary: 'diary', activity: 'diary', calendar: 'radar', services: 'radar',
+    stats: 'portrait', fingerprint: 'portrait', taste: 'portrait', wrapped: 'portrait', u: 'portrait',
+    title: 'title', collection: 'title', friends: 'social', together: 'social', blends: 'social', swipe: 'social',
+    tonight: 'explore', add: 'vault',
+  };
+  return chapters[segment] || 'utility';
+}
+
 function Frame({ children }) {
   const path = usePathname();
   const profile = useProfile();
@@ -187,7 +202,7 @@ function Frame({ children }) {
   const moreActive = links.some((l) => active(l.href)) || path === '/more';
 
   return (
-    <div className="frame">
+    <div className="frame" data-chapter={chapterFor(path)}>
       <aside className="sidebar" aria-label="Main">
         <Link href="/" className="brand">
           <BrandMark />
@@ -200,14 +215,14 @@ function Frame({ children }) {
         </button>
         <nav className="side-nav">
           {pinned.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
+            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
               <l.icon />
               <span>{l.label}</span>
             </Link>
           ))}
           <div className="side-gap" />
           {others.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
+            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
               <l.icon />
               <span>{l.label}</span>
             </Link>
@@ -230,12 +245,12 @@ function Frame({ children }) {
       <QuickJump pages={[...pinned, ...others]} />
       <nav className="tabbar" aria-label="Main">
         {tabs.map((l) => (
-          <Link key={l.href} href={l.href} className={`tab ${active(l.href) ? 'on' : ''}`}>
+          <Link key={l.href} href={l.href} className={`tab ${active(l.href) ? 'on' : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
             <l.icon />
             <span>{l.label}</span>
           </Link>
         ))}
-        <Link href="/more" className={`tab ${moreActive ? 'on' : ''}`}>
+        <Link href="/more" className={`tab ${moreActive ? 'on' : ''}`} aria-current={moreActive ? 'page' : undefined}>
           <Icon.User />
           <span>You</span>
         </Link>
