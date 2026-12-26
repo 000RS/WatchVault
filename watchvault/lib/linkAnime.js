@@ -121,6 +121,9 @@ async function details(item) {
 /** Merge one AniList entry into a chosen TMDB title. */
 export async function mergeInto(e, item) {
   const t = await details(item);
+  // Use the current entry after the catalogue call, not its pre-fetch progress.
+  e = getStoreEntries().find(row => row.id === e.id && row.source === e.source && row.source_id === e.source_id);
+  if (!e) throw new Error('This entry changed. Reopen Vault Doctor and try again.');
   const key = keyOfTitle(t);
   const existing = getStoreEntries().find((x) => x.id !== e.id && keyOfEntry(x) === key);
   const hint = seasonHint(e.title);

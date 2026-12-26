@@ -1,5 +1,5 @@
 // R.S. service worker: opens instantly and offline, and shows new-episode notifications.
-const VERSION = 'wv-v4';
+const VERSION = 'wv-v4-qol1';
 const SHELL = ['/', '/list', '/explore', '/stats', '/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -7,7 +7,7 @@ self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== `${VERSION}-img`).map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('wv-') && k !== VERSION && k !== `${VERSION}-img`).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (e) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy));
+          if(res.ok && !res.redirected && url.origin===self.location.origin) caches.open(VERSION).then((c) => c.put(req, copy)).catch(()=>{});
           return res;
         })
         .catch(() => caches.match(req).then((r) => r || caches.match('/')))

@@ -29,9 +29,10 @@ function optionsFor(item) {
 }
 
 export function AddOptions({ item, onAdded }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null);
   async function add(o) {
-    setBusy(true);
+    if (busy) return;
+    setBusy(o.status);
     try {
       await addTitle(item, o.status);
       toast(`${item.title}: ${statusLabel(item, o.status).toLowerCase()}`);
@@ -39,14 +40,14 @@ export function AddOptions({ item, onAdded }) {
     } catch {
       /* addTitle already showed the error */
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   return (
     <div className="add-grid">
       {optionsFor(item).map((o) => (
-        <button key={o.status} className={`btn ${o.primary ? 'primary' : ''} st-btn st-${o.status}`} disabled={busy} onClick={() => add(o)}>
-          {o.label}
+        <button key={o.status} className={`btn ${o.primary ? 'primary' : ''} st-btn st-${o.status}`} disabled={Boolean(busy)} onClick={() => add(o)}>
+          {busy === o.status ? 'Saving…' : o.label}
         </button>
       ))}
     </div>
@@ -62,11 +63,14 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
   const src = item?.source || given?.source;
   const type = item?.mediaType || given?.media_type;
   const id = item?.sourceId || given?.source_id;
-  const [full, setFull] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const identity = `${src}:${type}:${id}`;
+  const full = detail?.identity === identity ? detail.value : null;
 
   const screen = isScreen(item || given);
   useEffect(() => {
     if (!open || full) return;
+    const setFull = value => setDetail({ identity, value });
     if (!screen) return setFull({ title: item || null, cast: [], crew: [], companies: [], providers: null });
     let alive = true;
     getTitleFull(src, type, id)
@@ -129,7 +133,7 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
 
       {entry && (
         <div className="panel" style={{ padding: 18 }}>
-          <EntryEditor entry={entry} compact onRemoved={() => {}} />
+          {String(entry.id).startsWith('tmp-') ? <p className="tracking-saving" role="status">Adding to your vault… episode controls will be ready in a moment.</p> : <EntryEditor key={entry.id} entry={entry} compact onRemoved={() => {}} />}
         </div>
       )}
 

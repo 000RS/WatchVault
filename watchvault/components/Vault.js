@@ -52,12 +52,9 @@ export function VaultHero({ profile, entries, topLists, actions, isSelf }) {
             <span className="muted">@{profile.username}</span>
           </div>
         )}
-        <span className="chapter-kicker">
-          {isSelf ? 'Your archive' : `${firstWord(name || 'Their')}'s archive`} · Volume {s.watchedCount.toLocaleString()}
-        </span>
         {isSelf ? (
           <h1 className="h-display">
-            Welcome back <em>to your world.</em>
+            {name ? `Welcome back, ${firstWord(name)}.` : 'Welcome back.'}
           </h1>
         ) : (
           <h1 className="h-display">{heading}</h1>
@@ -92,21 +89,9 @@ export function VaultHero({ profile, entries, topLists, actions, isSelf }) {
         {actions && <div className="row">{actions}</div>}
       </div>
       {wall.length > 0 && (
-        <div
-          className="wall"
-          aria-label="Showcase"
-          onPointerMove={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            e.currentTarget.style.setProperty('--mx', (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3));
-            e.currentTarget.style.setProperty('--my', (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3));
-          }}
-          onPointerLeave={(e) => {
-            e.currentTarget.style.setProperty('--mx', '0');
-            e.currentTarget.style.setProperty('--my', '0');
-          }}
-        >
+        <div className="wall" aria-label="Showcase">
           {wall.map((e, i) => {
-            const rank = i + 1; // first child sits in the centre, the rest fan out
+            const rank = i + 1;
             return (
               <Link key={e.id} href={entryHref(e)} className="wall-item" title={e.title}>
                 <span className="float">

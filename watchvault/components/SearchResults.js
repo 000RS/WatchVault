@@ -137,6 +137,7 @@ export default function SearchResults({ q, f, onPick }) {
   useEffect(() => {
     const id = ++req.current;
     setAiGuess(null);
+    setError(null);
     setPage(1);
     const cached = viewMemory.get(key);
     if (cached) {
@@ -212,7 +213,7 @@ export default function SearchResults({ q, f, onPick }) {
   // What's already in your vault is left out (decided when results arrive, so ticking a title doesn't make it vanish)
   const mineRef = useRef({ res: null, keys: new Set() });
   if (res && entries && mineRef.current.res !== res) {
-    const k = (i) => `${i.mediaType}:${i.sourceId}`;
+    const k = (i) => `${i.source}:${i.mediaType}:${i.sourceId}`;
     const prev = mineRef.current.res;
     // "Show more" keeps what was already decided for the first page
     const seen = prev && prev.items[0] && res.items[0] && k(prev.items[0]) === k(res.items[0]) ? new Set(prev.items.map(k)) : null;
@@ -220,15 +221,15 @@ export default function SearchResults({ q, f, onPick }) {
     for (const i of res.items) if (!(seen && seen.has(k(i))) && lookup(i)) keys.add(k(i));
     mineRef.current = { res, keys };
   }
-  const mineCount = res ? res.items.filter((i) => mineRef.current.keys.has(`${i.mediaType}:${i.sourceId}`)).length : 0;
-  const items = res ? (showMine ? res.items : res.items.filter((i) => !mineRef.current.keys.has(`${i.mediaType}:${i.sourceId}`))) : [];
+  const mineCount = res ? res.items.filter((i) => mineRef.current.keys.has(`${i.source}:${i.mediaType}:${i.sourceId}`)).length : 0;
+  const items = res ? (term || showMine ? res.items : res.items.filter((i) => !mineRef.current.keys.has(`${i.source}:${i.mediaType}:${i.sourceId}`))) : [];
 
   return (
     <>
       {error && <p className="notice error">{error}</p>}
       {res?.didYouMean && (
         <p className="lede">
-          Showing results for <b>{res.didYouMean}</b>.{' '}
+          Closest match: <b>{res.didYouMean}</b>.{' '}
           <button className="link as-text-link" onClick={() => onPick?.(res.didYouMean)}>
             Search that instead
           </button>
@@ -264,7 +265,8 @@ export default function SearchResults({ q, f, onPick }) {
 
       <section className="section">
         {res?.people?.length > 0 && <h2 className="h-section">Titles</h2>}
-        {res && !busy && !items.length && !mineCount && (
+        {!term && mineCount > 0 && <button type="button" className="btn sm ghost" onClick={()=>setShowMine(v=>!v)}>{showMine?'Hide saved titles':`Show ${mineCount} already in your vault`}</button>}
+        {res && !busy && !items.length && (!mineCount || term) && (
           <p className="muted">{filtered ? 'Nothing matches with these filters. Try clearing one.' : 'No titles match. Try another spelling, the original-language title, or an actor’s name.'}</p>
         )}
         <div className="grid-posters">

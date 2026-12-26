@@ -8,7 +8,7 @@ import { findAnimeTwin, removeEntries, saveEntries, saveEntry, updateEntry } fro
 import { getStoreEntries } from './store';
 import { toast } from './toast';
 import { STATUS_LABEL } from './categories';
-import { linkOneQuietly, mergeInto } from './linkAnime';
+import { mergeInto } from './linkAnime';
 
 /** Add a catalogue title with a status ("completed", "watching" + 50% for a half-watched movie, ...). */
 const RANK = { completed: 8, watching: 7, on_hold: 6, stopped: 5, tried: 4, dropped: 3, clips: 2, plan: 1 };
@@ -28,7 +28,7 @@ export async function addTitle(title, status = 'completed', extra = {}) {
       // Upgrade the old AniList copy into this TMDB title, keeping the furthest progress.
       if ((RANK[row.status] || 0) > (RANK[twin.status] || 0)) await updateEntry(twin.id, { status: row.status }, { delay: 0 });
       await mergeInto({ ...twin, status: (RANK[row.status] || 0) > (RANK[twin.status] || 0) ? row.status : twin.status }, title);
-      return getStoreEntries().find((e) => e.source === title.source && e.source_id === String(title.sourceId));
+      return getStoreEntries().find((e) => e.source === title.source && e.media_type === title.mediaType && String(e.source_id) === String(title.sourceId));
     } catch (e) {
       toast(e.message, { kind: 'error' });
       throw e;
@@ -37,8 +37,8 @@ export async function addTitle(title, status = 'completed', extra = {}) {
   try {
     const saved = await saveEntry(row);
     if (!title.detailed && title.source === 'tmdb') fillDetails(saved);
-    // Anime from AniList (Swipe, the season list, search): move it onto the full show straight away.
-    if (title.source === 'anilist' && title.mediaType === 'anime') linkOneQuietly(saved);
+    // Keep the provider identity stable while the user logs progress. The existing
+    // Link Anime / Vault Doctor flow can explicitly merge an AniList season later.
     return saved;
   } catch (e) {
     toast(e.message, { kind: 'error' });
@@ -60,6 +60,11 @@ export async function fillDetails(entry, { force = false } = {}) {
   filling.add(entry.id);
   try {
     const t = await getTitle('tmdb', entry.media_type, entry.source_id);
+    // Details may arrive after the user has entered an episode or another status.
+    // Calculate against the latest row, not the row that started the fetch.
+    const latest = getStoreEntries().find(e => e.id === entry.id && e.source === entry.source && e.source_id === entry.source_id);
+    if (!latest) return entry;
+    entry = latest;
     const snap = snapshotFromTitle(t);
     // Re-derive progress now that season sizes are known (keeps the same spot / completion).
     const progress =

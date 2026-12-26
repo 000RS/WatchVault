@@ -3,6 +3,7 @@
 // pure, so the server routes reuse them.
 
 import { categorize, genreIdsFor, genreNames } from './categories';
+import { recoveryQueries, recoveryThreshold, searchRank, searchSimilarity, shouldRecover, titleNames } from './searchRecovery.mjs';
 
 const IMG = 'https://image.tmdb.org/t/p/';
 const ANILIST = 'https://graphql.anilist.co';
@@ -216,19 +217,41 @@ export async function bestInLanguage(mediaType, language, page = 1) {
 export async function searchEverything(q, { type = 'all', year, language, country } = {}) {
   const qs = new URLSearchParams({ q, type, ...(year ? { year: String(year) } : {}), ...(language ? { language } : {}), ...(country ? { country } : {}) });
   const wantAnime = type === 'all' || type === 'anime';
-  const [main, ani] = await Promise.all([
+  const [mainResult, aniResult] = await Promise.allSettled([
     fetch(`/api/search?${qs}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Search is unavailable right now.');
       return d;
     }),
-    wantAnime ? searchAnime(q, 8).catch(() => []) : Promise.resolve([]),
+    wantAnime ? searchAnime(q, 8) : Promise.resolve([]),
   ]);
-  let items = main.items || [];
-  const known = new Set(items.flatMap((i) => [simple(i.title), simple(i.originalTitle)]));
-  const extra = ani.filter((a) => !a.names.some((n) => known.has(simple(n))) && (!year || a.year === Number(year)) && (!language || language === 'ja') && (!country || country === 'JP'));
-  items = items.concat(extra.slice(0, type === 'anime' ? 8 : 3));
-  return { items, people: type === 'all' ? main.people || [] : [], didYouMean: main.didYouMean || null };
+  const main = mainResult.status === 'fulfilled' ? mainResult.value : {items:[],people:[]};
+  let ani = aniResult.status === 'fulfilled' ? aniResult.value : [];
+  const mainItems = main.items || [];
+  if(wantAnime && q.trim().length >= 3 && shouldRecover(q,[...mainItems,...ani]) && aniResult.status==='fulfilled'){
+    // A small sequential fallback respects AniList's rate limits.
+    for(const v of recoveryQueries(q,5).slice(0,2)){
+      const more=await searchAnime(v,8).catch(()=>[]);
+      ani=ani.concat(more.filter(a=>searchSimilarity(q,titleNames(a))>=recoveryThreshold(q)));
+      if(!shouldRecover(q,ani))break;
+    }
+  }
+  if(mainResult.status==='rejected' && !ani.length) throw mainResult.reason;
+  // Compare nonempty aliases and compatible years/formats. In particular, a
+  // Japanese native title collapsing to an empty Latin string is not a match.
+  const aliases = value => new Set(titleNames(value).map(n=>String(n).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')).filter(Boolean));
+  const sameTitle=(a,b)=>{
+    if(b.category!=='anime'||Boolean(a.isMovie)!==(b.mediaType==='movie'))return false;
+    if(a.year&&b.year&&Math.abs(a.year-b.year)>1)return false;
+    const known=aliases(b);return [...aliases(a)].some(n=>known.has(n));
+  };
+  const seen=new Set();
+  const extra=ani.filter(a=>!seen.has(a.sourceId)&&seen.add(a.sourceId)&&(!year||a.year===Number(year))&&(!language||language==='ja')&&(!country||a.countries?.includes(country))&&!mainItems.some(b=>sameTitle(a,b)));
+  const items=[...mainItems,...extra.slice(0,type==='anime'?12:5)]
+    .map(item=>({item,score:searchRank(q,item,{direct:item.source==='tmdb'}).score}))
+    .sort((a,b)=>b.score-a.score||a.item.title.localeCompare(b.item.title)).map(row=>row.item);
+  const guess=main.didYouMean || (items[0]?.source==='anilist'&&searchSimilarity(q,titleNames(items[0]))>=.84&&searchSimilarity(q,[items[0].title])<1?items[0].title:null);
+  return {items,people:type==='all'?main.people||[]:[],didYouMean:guess};
 }
 
 export async function searchCatalog(q, opts = {}) {

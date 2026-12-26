@@ -160,7 +160,7 @@ export default function TitlePage() {
           {entry ? (
             <>
               <h2 className="h-sub">In your list</h2>
-              <EntryEditor key={entry.id} entry={entry} onRemoved={() => {}} />
+              {String(entry.id).startsWith('tmp-') ? <p className="tracking-saving" role="status">Adding to your vault… episode controls will be ready in a moment.</p> : <EntryEditor key={entry.id} entry={entry} onRemoved={() => {}} />}
             </>
           ) : (
             <AddPanel title={title} />
