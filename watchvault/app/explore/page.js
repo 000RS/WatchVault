@@ -1,5 +1,7 @@
 'use client';
 
+import { loadSwipes } from '@/lib/swipe';
+import { rankDiscovery } from '@/lib/discoveryRank.mjs';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -220,15 +222,15 @@ function RestoreScroll({ tab }) {
 
 /* ---------------- For you: Netflix-style rows ---------------- */
 
-const plans = new Map(); // round → rows, kept while the app is open so going back shows the same rows
+// A plan is scoped to the mounted view rather than globally cached across accounts.
 
 function ForYou({ round = 0 }) {
   const { entries, profile } = useEntries();
   const hidden = hiddenCategories(profile);
-  const plan = useRef(plans.get(round) || null);
+  const plan = useRef(null);
   if (!plan.current && entries) {
     plan.current = buildPlan(entries, hidden, round, profile?.services || []);
-    plans.set(round, plan.current);
+
   }
   if (!entries) return <div className="skeleton" style={{ height: 240, aspectRatio: 'auto' }} />;
   const rows = plan.current;
@@ -276,7 +278,7 @@ function buildPlan(entries, hidden, round, services = []) {
   const year = new Date().getFullYear();
   const list = (media) => (d) => (d.results || []).map((r) => normalizeTmdb(r, media)).filter((i) => i.poster && ok(i));
   // Every row is shuffled too, so even the same row opens on different titles.
-  const row = (o) => ({ ...o, load: () => o.load().then(shuffle) });
+  const row = (o) => ({ ...o, load: () => Promise.all([o.load(),loadSwipes().catch(()=>[])]).then(([items,votes])=>rankDiscovery(items,{entries,votes})) });
   const rows = [];
 
   // Fresh this week: new films and series people are watching now

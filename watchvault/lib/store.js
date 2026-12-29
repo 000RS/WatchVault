@@ -4,6 +4,7 @@
 // It is kept on the device so pages open immediately, then refreshed in the background.
 // Every change updates the screen first and saves to the database right after.
 
+import { makeSavedIndex } from './animeIdentity.mjs';
 import { useMemo, useSyncExternalStore } from 'react';
 import { deleteRows, fetchList, insertMany, insertOrUpdate, keyOfEntry, patchRow, patchRows } from './list';
 import { getSupabase } from './supabase';
@@ -324,38 +325,16 @@ const fullKeys = (...names) => names.filter(Boolean).map(squashTitle).filter((k)
 
 /** Find an anime saved from AniList that is the same show as a TMDB title. */
 export function findAnimeTwin(entries, t) {
-  if (!t || t.source !== 'tmdb' || t.category !== 'anime') return undefined;
-  const keys = fullKeys(t.title, t.originalTitle);
-  return (entries || []).find((e) => e.source === 'anilist' && titleKeys(e.title, e.original_title).some((k) => keys.includes(k)));
+  return makeSavedIndex(entries).lookup(t);
 }
 
-/** Your list plus fast lookup by title. */
+/** A single identity lookup used by search, detail sheets and discovery. */
 export function useEntries() {
   const s = useStore();
-  const { index, aniByName } = useMemo(() => {
-    const m = new Map();
-    const a = new Map();
-    for (const e of s.entries || []) {
-      m.set(keyOfEntry(e), e);
-      if (e.source === 'anilist') for (const k of titleKeys(e.title, e.original_title)) if (!a.has(k)) a.set(k, e);
-    }
-    return { index: m, aniByName: a };
-  }, [s.entries]);
+  const saved = useMemo(() => makeSavedIndex(s.entries || []), [s.entries]);
   return {
-    entries: s.entries,
-    loading: !s.entries && !s.error,
-    refreshing: s.refreshing,
-    error: s.error,
-    index,
-    // Exact match first; a TMDB anime also counts as "in your list" if you saved it from AniList.
-    lookup: (t) => {
-      if (!t) return undefined;
-      const exact = index.get(`${t.source}:${t.mediaType}:${t.sourceId}`);
-      if (exact || t.source !== 'tmdb' || t.category !== 'anime' || !aniByName.size) return exact;
-      for (const k of fullKeys(t.title, t.originalTitle)) if (aniByName.has(k)) return aniByName.get(k);
-      return undefined;
-    },
-    profile: s.profile,
+    entries: s.entries, loading: !s.entries && !s.error, refreshing: s.refreshing,
+    error: s.error, index: saved.exact, lookup: saved.lookup, profile: s.profile,
   };
 }
 

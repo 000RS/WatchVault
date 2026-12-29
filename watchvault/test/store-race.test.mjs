@@ -24,7 +24,8 @@ async function fixture() {
     .replace("import { useMemo, useSyncExternalStore } from 'react';","const useMemo=()=>{},useSyncExternalStore=()=>{};")
     .replace(/import \{ deleteRows[^\n]+from '\.\/list';/,"const {deleteRows,fetchList,insertMany,insertOrUpdate,keyOfEntry,patchRow,patchRows}=globalThis.__rsStoreFixture;")
     .replace("import { getSupabase } from './supabase';","const getSupabase=()=>null;")
-    .replace("'./entryJournal.mjs'",JSON.stringify(new URL('../lib/entryJournal.mjs',import.meta.url).href));
+    .replace("'./entryJournal.mjs'",JSON.stringify(new URL('../lib/entryJournal.mjs',import.meta.url).href))
+    .replace("'./animeIdentity.mjs'",JSON.stringify(new URL('../lib/animeIdentity.mjs',import.meta.url).href));
   const store=await import('data:text/javascript;base64,'+Buffer.from(source+'\n// '+Math.random()).toString('base64'));
   store.initStore('fixture-user');await store.refresh();
   return {store,patches,setFetch:d=>{nextFetch=d},setInsert:d=>{insert=d}};

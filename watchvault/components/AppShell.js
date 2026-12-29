@@ -55,7 +55,6 @@ export const PAGES = [
   { href: '/wrapped', label: 'Wrapped', icon: Icon.Spark },
   { href: '/diary', label: 'Diary', icon: Icon.Book },
   { href: '/calendar', label: 'Release radar', icon: Icon.Radar },
-  { href: '/services', label: 'My services', icon: Icon.Tv },
   { href: '/lists', label: 'Lists', icon: Icon.Stack },
   { href: '/top', label: 'Top lists', icon: Icon.Trophy },
   { href: '/friends', label: 'Friends', icon: Icon.Users },
@@ -64,6 +63,12 @@ export const PAGES = [
   { href: '/import', label: 'Import & export', icon: Icon.Upload },
   { href: '/settings', label: 'Settings', icon: Icon.Settings, fixed: true },
   { href: '/feedback', label: 'Feedback', icon: Icon.Message, fixed: true },
+];
+const MENU_GROUPS = [
+  { label:'Discovery', paths:['/fingerprint','/swipe','/tonight','/calendar'] },
+  { label:'Your collection', paths:['/lists','/top','/diary','/activity','/stats','/taste','/wrapped'] },
+  { label:'Social', paths:['/friends','/together'] },
+  { label:'Account', paths:['/doctor','/import','/settings','/feedback','/admin/feedback'] },
 ];
 export const DEFAULT_PINNED = ['/', '/list', '/explore', '/fingerprint', '/add', '/swipe', '/stats'];
 // Out of the menu unless you bring them back (Settings → Your menu)
@@ -206,12 +211,11 @@ function Frame({ children }) {
             </Link>
           ))}
           <div className="side-gap" />
-          {others.map((l) => (
-            <Link key={l.href} href={l.href} className={`side-link ${active(l.href) ? 'on' : ''}`}>
-              <l.icon />
-              <span>{l.label}</span>
-            </Link>
-          ))}
+          {MENU_GROUPS.map(g=>{
+            const links=others.filter(l=>g.paths.includes(l.href));
+            return links.length>0&&<details key={g.label} className="side-group" open={links.some(l=>active(l.href))||undefined}><summary>{g.label}</summary>{links.map(l=><Link key={l.href} href={l.href} className={`side-link ${active(l.href)?'on':''}`}><l.icon/><span>{l.label}</span></Link>)}</details>
+          })}
+          {others.filter(l=>!MENU_GROUPS.some(g=>g.paths.includes(l.href))).map(l=><Link key={l.href} href={l.href} className={`side-link ${active(l.href)?'on':''}`}><l.icon/><span>{l.label}</span></Link>)}
         </nav>
         {profile?.username && (
           <Link href={`/u/${profile.username}`} className="side-profile">

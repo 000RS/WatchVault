@@ -5,6 +5,7 @@
 // so one bad title can never stop the rest. Progress, rating and notes are kept, and several
 // AniList seasons of the same show merge into one entry.
 
+import { sameAnime, animeKind, seasonNames } from './animeIdentity.mjs';
 import { normalizeTmdb, tmdb } from './catalog';
 import { keyOfEntry, keyOfTitle, progressFor, snapshotFromTitle } from './list';
 import { queryVariants, scoreCandidate } from './match';
@@ -75,7 +76,7 @@ function seasonHint(title) {
 /** Best TMDB candidates for one AniList entry, highest score first. */
 export async function tmdbCandidatesFor(e) {
   const names = [...new Set([e.title, e.original_title].filter(Boolean))];
-  const queries = new Set();
+  const queries = new Set(seasonNames(e));
   for (const n of names) for (const v of queryVariants(n).slice(0, 2)) queries.add(v);
   const found = new Map();
   await Promise.all(
@@ -91,8 +92,7 @@ export async function tmdbCandidatesFor(e) {
   const looksLikeMovie = /\b(movie|film|the movie|gekijouban)\b/i.test(e.title || '') || (e.total_episodes === 1 && !e.season_episode_counts);
   // A series season is only ever matched to a series, and a film to a film: no Spy x Family films offered for the show.
   const want = looksLikeMovie ? 'movie' : 'tv';
-  let pool = [...found.values()].filter((c) => c.mediaType === want);
-  if (!pool.length) pool = [...found.values()];
+  let pool = [...found.values()].filter((c) => c.mediaType === want && c.category==='anime');
   const scored = pool.map((c) => {
     let best = 0;
     for (const q of queries) best = Math.max(best, scoreCandidate(c, { q, kind: 'anime', extraNames: names }));
@@ -129,37 +129,18 @@ export async function mergeInto(e, item) {
   const hint = seasonHint(e.title);
   const counts = t.seasons?.map((s) => s.episodes) || [];
 
-  if (existing) {
-    // Another season of a show already in the list: keep whichever got further, and the better status.
-    const status = (RANK[e.status] || 0) > (RANK[existing.status] || 0) ? e.status : existing.status;
-    const fromHint = hint && counts.length ? counts.slice(0, Math.min(hint, counts.length)).reduce((a, b) => a + b, 0) : 0;
-    const episodes = Math.max(existing.episodes_watched || 0, fromHint, e.episodes_watched || 0);
-    const p = progressFor(t, { status, episodes: status === 'completed' ? null : episodes });
-    await updateEntry(
-      existing.id,
-      {
-        status: p.status,
-        current_season: p.current_season,
-        current_episode: p.current_episode,
-        episodes_watched: p.episodes_watched,
-        rating: existing.rating ?? e.rating ?? null,
-        notes: [existing.notes, e.notes].filter(Boolean).join('\n') || null,
-      },
-      { delay: 0 }
-    );
-    await removeEntries([e.id]);
-    return 'merged';
-  }
-
-  let episodes = e.episodes_watched || 0;
-  // "Season 3" finished on AniList means seasons 1–3 on TMDB.
-  if (hint && counts.length && (e.status === 'completed' || e.status === 'stopped')) {
-    episodes = counts.slice(0, Math.min(hint, counts.length)).reduce((a, b) => a + b, 0);
-  }
-  // Finished season 3 of a 5-season show and stopped there: counts as Dropped on the full show.
-  const status = e.status === 'completed' && hint && hint < counts.length ? 'dropped' : e.status;
-  const row = { ...snapshotFromTitle(t), category: 'anime', ...progressFor(t, { status, episodes: status === 'completed' ? null : episodes }) };
-  await updateEntry(e.id, row, { delay: 0 });
+  if (!sameAnime(e,t)) throw new Error('This match is not certain enough to change your record. Keep the original or choose an exact show.');
+  if (existing) throw new Error('Already grouped with the saved full show. Keep this season record to preserve its separate progress, rating and episode history.');
+  if (animeKind(e)!=='series'||!counts.length) throw new Error('Full season information is unavailable. Keep the original record.');
+  // Only promote an individual record when it is clearly the first season.
+  // A later season is not proof that earlier seasons were watched.
+  if ((hint&&hint>1) || (e.year&&t.year&&Math.abs(e.year-t.year)>1)) throw new Error('This is a later season. Keep its original progress rather than guessing which earlier episodes you watched.');
+  const known=e.episodes_watched || (e.status==='completed'?e.total_episodes||0:0);
+  if(known>counts[0]) throw new Error('Episode totals do not match. Keep the original record for review.');
+  const status=e.status==='completed' && (counts.length>1||known<counts[0]) ? 'watching' : e.status;
+  const snapshot=snapshotFromTitle({...t,animeAliases:[e.title,e.original_title,...(e.meta?.animeAliases||[])].filter(Boolean)});
+  const row={...snapshot,meta:{...e.meta,...snapshot.meta},category:'anime',...progressFor(t,{status,episodes:known})};
+  await updateEntry(e.id,row,{delay:0});
   return 'linked';
 }
 
@@ -188,7 +169,7 @@ export async function linkAnimeToTmdb(onProgress = () => {}) {
       try {
         const cands = await tmdbCandidatesFor(e);
         const first = cands[0];
-        if (isClear(cands)) {
+        if (isClear(cands) && sameAnime(e,first.item) && animeKind(e)==="series" && !seasonNames(e).length && !getStoreEntries().some(x=>x.id!==e.id&&sameAnime(x,e))) {
           try {
             await mergeInto(e, first.item);
           } catch (err) {
@@ -207,7 +188,7 @@ export async function linkAnimeToTmdb(onProgress = () => {}) {
     }
   }
   // Merges must not race each other for the same show, so keep this small.
-  await Promise.all(Array.from({ length: Math.min(3, todo.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(1, todo.length) }, worker));
   // Nothing like it on TMDB (an OVA, a special, a short): it stays as it is and stops being counted.
   if (notOnTmdb.length) keepOnAnilist(notOnTmdb);
   return { done, review, failed, kept: notOnTmdb.length };

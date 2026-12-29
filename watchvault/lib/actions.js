@@ -2,40 +2,43 @@
 
 // Adding titles and keeping their details complete, shared by every page.
 
-import { getTitle } from './catalog';
+import { getTitle, canonicalAnimeTitle } from './catalog';
+import { seasonNames } from './animeIdentity.mjs';
 import { keyOfTitle, progressFor, snapshotFromTitle } from './list';
 import { findAnimeTwin, removeEntries, saveEntries, saveEntry, updateEntry } from './store';
 import { getStoreEntries } from './store';
 import { toast } from './toast';
 import { STATUS_LABEL } from './categories';
-import { mergeInto } from './linkAnime';
+
 
 /** Add a catalogue title with a status ("completed", "watching" + 50% for a half-watched movie, ...). */
-const RANK = { completed: 8, watching: 7, on_hold: 6, stopped: 5, tried: 4, dropped: 3, clips: 2, plan: 1 };
+
 
 export async function addTitle(title, status = 'completed', extra = {}) {
-  const { fields = {}, ...progress } = extra;
-  const row = {
-    ...snapshotFromTitle(title),
-    category: title.category,
-    ...progressFor(title, { status, ...progress }),
-    ...fields,
-  };
-  // Same anime already saved from AniList: upgrade that entry instead of adding a second copy.
-  const twin = findAnimeTwin(getStoreEntries(), title);
-  if (twin) {
-    try {
-      // Upgrade the old AniList copy into this TMDB title, keeping the furthest progress.
-      if ((RANK[row.status] || 0) > (RANK[twin.status] || 0)) await updateEntry(twin.id, { status: row.status }, { delay: 0 });
-      await mergeInto({ ...twin, status: (RANK[row.status] || 0) > (RANK[twin.status] || 0) ? row.status : twin.status }, title);
-      return getStoreEntries().find((e) => e.source === title.source && e.media_type === title.mediaType && String(e.source_id) === String(title.sourceId));
-    } catch (e) {
-      toast(e.message, { kind: 'error' });
-      throw e;
+  // Never silently merge or overwrite an existing record when a different
+  // catalogue provider/season resolves to it. Legacy records remain editable.
+  const existing = findAnimeTwin(getStoreEntries(), title);
+  if (existing) return existing;
+  const requested=title;
+  title=await canonicalAnimeTitle(title);
+  const canonicalExisting=findAnimeTwin(getStoreEntries(),title);
+  if(canonicalExisting) return canonicalExisting;
+  if(title!==requested && title.source==='tmdb') {
+    const full=await getTitle(title.source,title.mediaType,title.sourceId).catch(()=>null);
+    if(full) title={...full,animeAliases:title.animeAliases};
+    // A season-level action is not proof of completion of the entire show.
+    if(status==='completed' && requested.totalEpisodes && (!title.totalEpisodes || title.totalEpisodes>requested.totalEpisodes)) {
+      status='watching';
+      extra={...extra,episodes:seasonNames(requested).length?0:requested.totalEpisodes};
     }
   }
+  const { fields = {}, onCreated, ...progress } = extra;
+  const row = { ...snapshotFromTitle(title), category:title.category, ...progressFor(title,{status,...progress}), ...fields };
   try {
+    const finalExisting=findAnimeTwin(getStoreEntries(),title);
+    if(finalExisting)return finalExisting;
     const saved = await saveEntry(row);
+    onCreated?.(saved);
     if (!title.detailed && title.source === 'tmdb') fillDetails(saved);
     // Keep the provider identity stable while the user logs progress. The existing
     // Link Anime / Vault Doctor flow can explicitly merge an AniList season later.
@@ -44,6 +47,16 @@ export async function addTitle(title, status = 'completed', extra = {}) {
     toast(e.message, { kind: 'error' });
     throw e;
   }
+}
+
+/** Explicitly start tracking the canonical show while retaining any legacy season rows.
+ * No inferred multi-season progress or destructive database migration.
+ */
+export async function trackFullAnime(title) {
+  if(title?.source!=='tmdb'||title?.category!=='anime'||title?.mediaType!=='tv'||!title.seasons?.length)throw new Error('Full-show season information is not available yet.');
+  const old=getStoreEntries().find(e=>e.source===title.source&&String(e.source_id)===String(title.sourceId)&&e.media_type===title.mediaType);
+  if(old)return old;
+  return saveEntry({...snapshotFromTitle(title),category:'anime',...progressFor(title,{status:'watching',episodes:0})});
 }
 
 export function quickAddLabel(status, pct) {

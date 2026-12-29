@@ -93,3 +93,18 @@ html[data-rs-motion="off"] .tile-link:hover,html[data-rs-motion="off"] .wall .wa
   *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important;}
   .tile-link:hover,.wall .wall-item:hover,.btn:active,.chip:active,.seg-btn:active {transform:none!important;}
 }
+
+/* Discovery 7.2: quiet, useful controls, with no animated clutter. */
+.discovery-toggle{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 1rem;font-size:.875rem}
+.discovery-toggle input{accent-color:var(--accent,#8aa8e8);width:1rem;height:1rem}
+.insight-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border:1px solid var(--line,#363a44);border-radius:14px;overflow:hidden;margin-bottom:1rem}
+.insight-strip>div{display:grid;gap:.35rem;padding:1.1rem;background:var(--solid,#20242a)}
+.insight-strip strong{font-size:clamp(1.35rem,2.7vw,2.4rem);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.insight-links{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+.insight-profile{display:grid;gap:1rem;margin-bottom:1.25rem}
+.insight-profile .insight-links{margin:0}
+.side-group{padding:.2rem 0}
+.side-group summary{cursor:pointer;padding:.65rem .8rem;font-size:.78rem;opacity:.8;font-weight:650}
+.side-group .side-link{padding-left:1.2rem}
+.provider-name{display:none}
+@media(max-width:640px){.insight-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}

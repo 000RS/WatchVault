@@ -5,7 +5,7 @@ import { norm, bestSimilarity, spellingVariants } from './match.js';
 
 const STOP = new Set(['a','an','the','in','of','on','at','to','and','or','with','for','is','my']);
 const normalized = s => String(s || '').normalize('NFKC').toLocaleLowerCase().trim();
-export const titleNames = item => [item.title, item.originalTitle, item.original_title, item.name, ...(item.names || []), ...(item.altTitles || [])].filter(Boolean);
+export const titleNames = item => [item.title, item.originalTitle, item.original_title, item.name, ...(item.names || []), ...(item.altTitles || []), ...(item.animeAliases || []), ...(item.meta?.animeAliases || [])].filter(Boolean);
 export function searchSimilarity(query, names) {
   const q = normalized(query);
   if (!q) return 0;

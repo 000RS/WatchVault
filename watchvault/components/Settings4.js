@@ -31,7 +31,7 @@ export function ServicesPicker({ profile }) {
   };
   return (
     <section>
-      <h2 className="group-title">Your streaming services</h2>
+      <h2 id="streaming" className="group-title">Your streaming services</h2>
       <div className="group">
         <div className="group-row">
           <span className="muted small">Choose what you subscribe to in {REGION}. Explore then offers “On my services”, and every title shows whether it’s on one of yours.</span>

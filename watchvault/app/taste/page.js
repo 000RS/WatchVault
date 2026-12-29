@@ -1,5 +1,7 @@
 'use client';
 
+import { discoveryProfile } from '@/lib/discoveryRank.mjs';
+import { makeSavedIndex, groupVaultEntries } from '@/lib/animeIdentity.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries, saveProfile } from '@/lib/store';
@@ -19,7 +21,8 @@ const asItem = (e) => ({ source: e.source, mediaType: e.media_type, sourceId: e.
 export default function TastePage() {
   const { entries, profile } = useEntries();
   const { user } = useAuth();
-  const mine = useMemo(() => (entries ? tasteVector(entries) : null), [entries]);
+  const mine = useMemo(() => (entries ? tasteVector(groupVaultEntries(entries).map(g=>g.members.find(e=>e.favourite)||g.members.find(e=>e.status==="completed")||g.entry)) : null), [entries]);
+  const learned = useMemo(()=>[...discoveryProfile(entries||[])].filter(([k])=>k.startsWith("genre:")).sort((a,b)=>b[1]-a[1]),[entries]);
   const [people, setPeople] = useState(null);
   const [friends, setFriends] = useState(null);
   const [pick, setPick] = useState(null);
@@ -63,11 +66,11 @@ export default function TastePage() {
   const evolution = useMemo(() => (entries ? tasteEvolution(entries) : []), [entries]);
   const gems = useMemo(() => {
     if (!entries || !friends) return [];
-    const have = new Set(entries.map((e) => `${e.source}:${e.media_type}:${e.source_id}`));
+    const have = makeSavedIndex(entries);
     const m = new Map();
     for (const f of friends)
       for (const e of f.entries)
-        if ((e.rating >= 8 || e.favourite) && !have.has(`${e.source}:${e.media_type}:${e.source_id}`)) {
+        if ((e.rating >= 8 || e.favourite) && !have.lookup(e)) {
           const k = `${e.source}:${e.media_type}:${e.source_id}`;
           const cur = m.get(k) || { e, who: [] };
           cur.who.push(displayName(f.profile));
@@ -96,6 +99,12 @@ export default function TastePage() {
         </div>
       </header>
 
+      <section className="panel insight-profile">
+        <div><h2 className="h-section">What your next watch should feel like</h2><p className="muted">Based on favourites, ratings, completion and drops — not just popular titles.</p>
+        <div className="chips wrap">{learned.filter(([,v])=>v>0).slice(0,5).map(([k])=><span className="chip" key={k}>{k.slice(6)}</span>)}</div>
+        {learned.some(([,v])=>v<0)&&<p className="muted small">Less of: {learned.filter(([,v])=>v<0).slice(-3).reverse().map(([k])=>k.slice(6)).join(', ')}</p>}</div>
+        <div className="insight-links"><Link href="/fingerprint" className="btn primary">Find story matches</Link><Link href="/explore" className="btn">Explore for you</Link><Link href="/stats" className="btn ghost">Viewing stats</Link></div>
+      </section>
       <section className="panel taste-dna">
         <div className="stack-sm">
           <p className="kicker">Your Taste DNA</p>

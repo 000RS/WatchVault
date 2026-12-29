@@ -1,5 +1,6 @@
 'use client';
 
+import { collapseAnime, identityKey } from '@/lib/animeIdentity.mjs';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { TitleTile } from './Tiles';
@@ -34,9 +35,9 @@ export default function Shelf({ title, subtitle, items: given, load, hideAdded =
   }, []);
 
   if (items && entries && hiddenAtLoad.current === null) {
-    hiddenAtLoad.current = new Set(hideAdded ? items.filter((i) => lookup(i)).map((i) => `${i.mediaType}:${i.sourceId}`) : []);
+    hiddenAtLoad.current = new Set(hideAdded ? items.filter((i) => lookup(i)).map(identityKey) : []);
   }
-  const shown = items && (hiddenAtLoad.current || !hideAdded) ? items.filter((i) => !hiddenAtLoad.current?.has(`${i.mediaType}:${i.sourceId}`)) : null;
+  const shown = items && (hiddenAtLoad.current || !hideAdded) ? collapseAnime(items).filter((i) => !hiddenAtLoad.current?.has(identityKey(i))) : null;
   if (shown && !shown.length) return empty;
 
   return (

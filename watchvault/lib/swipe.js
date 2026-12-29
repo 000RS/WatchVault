@@ -3,6 +3,9 @@
 // Swipe: a feed of trailers and covers you sort with a flick. Like = want it, ✓ = already seen it, ✕ = not for me.
 // Group Swipe: everyone in a room swipes the same deck; anything everyone likes is a match.
 
+import { makeSavedIndex } from './animeIdentity.mjs';
+import { rankDiscovery } from './discoveryRank.mjs';
+import { canonicalAnimeResults } from './catalog';
 import { anilist, normalizeAni, normalizeTmdb, tmdb, ANI_FIELDS } from './catalog';
 import { trendingShelf } from './shelves';
 import { getSupabase } from './supabase';
@@ -32,12 +35,22 @@ export const itemKey = (i) => keyOfTitle(i);
 
 /* ---------------- Your swipes ---------------- */
 
-let swiped = null;
+let swiped = null, swipeOwner = null;
 export async function loadSwipes() {
-  if (swiped) return swiped;
-  const { data, error } = await sb().from('swipes').select('source, media_type, source_id, verdict, genres, category');
-  swiped = error ? [] : data;
-  return swiped;
+  const owner=await uid();
+  if(!owner) return [];
+  if(swipeOwner===owner && swiped) return swiped;
+  swipeOwner=owner;
+  swiped=null;
+  const rows=[];
+  for(let from=0;;from+=1000) {
+    const {data,error}=await sb().from('swipes').select('source, media_type, source_id, verdict, genres, category, title').eq('user_id',owner).range(from,from+999);
+    if(error) throw new Error('Could not load your Swipe history. Please retry.');
+    rows.push(...data);
+    if(data.length<1000)break;
+  }
+  if(swipeOwner===owner)swiped=rows;
+  return rows;
 }
 export function swipedKeys() {
   return new Set((swiped || []).map((s) => `${s.source}:${s.media_type}:${s.source_id}`));
@@ -51,15 +64,28 @@ export function swipeTaste() {
 }
 
 export async function recordSwipe(item, verdict) {
-  const row = { source: item.source, media_type: item.mediaType, source_id: String(item.sourceId), verdict, title: item.title, poster_url: item.poster || null, category: item.category, genres: (item.genres || []).slice(0, 6) };
-  swiped = [...(swiped || []).filter((s) => !(s.source === row.source && s.media_type === row.media_type && s.source_id === row.source_id)), row];
-  sb().from('swipes').upsert(row).then(() => {});
-  if (verdict === 'like') return addTitle(item, 'plan').catch(() => {});
-  if (verdict === 'seen') return addTitle(item, 'completed').catch(() => {});
+  await loadSwipes();
+  const owner=swipeOwner;
+  if(!owner) throw new Error('Sign in to swipe.');
+  if(makeSavedIndex(getStoreEntries()).lookup(item))return {alreadySaved:true};
+  const row={source:item.source,media_type:item.mediaType,source_id:String(item.sourceId),verdict,title:item.title,poster_url:item.poster||null,category:item.category,genres:(item.genres||[]).slice(0,6)};
+  const {error}=await sb().from('swipes').upsert({...row,user_id:owner});
+  if(error)throw new Error(error.message);
+  let created=null;
+  try {
+    if(verdict==='like'||verdict==='seen') await addTitle(item,verdict==='like'?'plan':'completed',{onCreated:e=>{created=e;}});
+  } catch(e) {
+    await sb().from('swipes').delete().eq('user_id',owner).eq('source',row.source).eq('media_type',row.media_type).eq('source_id',row.source_id);
+    throw e;
+  }
+  if(swipeOwner===owner)swiped=[...(swiped||[]).filter(s=>!(s.source===row.source&&s.media_type===row.media_type&&s.source_id===row.source_id)),row];
+  return {created,alreadySaved:verdict!=='skip'&&!created};
 }
 export async function undoSwipe(item) {
-  swiped = (swiped || []).filter((s) => !(s.source === item.source && s.media_type === item.mediaType && s.source_id === String(item.sourceId)));
-  await sb().from('swipes').delete().eq('source', item.source).eq('media_type', item.mediaType).eq('source_id', String(item.sourceId));
+  const owner=await uid();
+  const {error}=await sb().from('swipes').delete().eq('user_id',owner).eq('source',item.source).eq('media_type',item.mediaType).eq('source_id',String(item.sourceId));
+  if(error)throw new Error(error.message);
+  if(swipeOwner===owner)swiped=(swiped||[]).filter(s=>!(s.source===item.source&&s.media_type===item.mediaType&&s.source_id===String(item.sourceId)));
 }
 
 /* ---------------- Building a deck ---------------- */
@@ -88,26 +114,18 @@ async function animeDeck(page) {
 
 /** A fresh deck for a shelf, without things you already have or already swiped. */
 export async function buildDeck(shelf, { language = '', round = 0 } = {}) {
-  await loadSwipes();
-  const page = 1 + (round % 5);
-  let items = [];
-  if (shelf === 'screen') items = [...(await screenDeck('movie', { language, page })), ...(await screenDeck('tv', { language, page }))];
-  else if (shelf === 'movie' || shelf === 'tv') items = await screenDeck(shelf, { language, page });
-  else if (shelf === 'anime') items = await animeDeck(page);
-  else items = (await trendingShelf(shelf)).items;
-  const have = new Set(getStoreEntries().map((e) => `${e.source}:${e.media_type}:${e.source_id}`));
-  const done = swipedKeys();
-  const seen = new Set();
-  const { like, skip } = swipeTaste();
-  const score = (i) => (i.genres || []).reduce((s, g) => s + (like.get(g) || 0) - (skip.get(g) || 0) * 0.7, 0) + Math.random() * 2;
-  return shuffle(items)
-    .filter((i) => {
-      const k = itemKey(i);
-      if (have.has(k) || done.has(k) || seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .sort((a, b) => score(b) - score(a));
+  const votes=await loadSwipes();
+  const page=1+(round%15);
+  let items=[];
+  if(shelf==='screen')items=(await Promise.all([screenDeck('movie',{language,page}),screenDeck('tv',{language,page})])).flat();
+  else if(shelf==='movie'||shelf==='tv')items=await screenDeck(shelf,{language,page});
+  else if(shelf==='anime') {
+    // TMDB returns whole shows, AniList adds anime unique to its catalogue.
+    const [tm,ani]=await Promise.all([tmdb('discover/tv',{with_genres:'16',with_original_language:'ja',sort_by:'popularity.desc',page:String(page),include_adult:'false'}).then(d=>(d.results||[]).map(r=>normalizeTmdb(r,'tv'))).catch(()=>[]),animeDeck(page).catch(()=>[])]);
+    items=await canonicalAnimeResults([...tm,...ani]);
+  } else items=(await trendingShelf(shelf)).items;
+  return rankDiscovery(items,{entries:getStoreEntries(),votes,limit:60});
+
 }
 
 /** The trailer for a screen title (YouTube key), fetched when the card comes up. */

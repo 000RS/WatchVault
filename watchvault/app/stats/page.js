@@ -1,5 +1,6 @@
 'use client';
 
+import { groupVaultEntries } from '@/lib/animeIdentity.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -104,6 +105,7 @@ export default function StatsPage() {
     );
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const watchedShows=groupVaultEntries(watched).length;
   const filtered = f.shelf !== 'all' || f.media !== 'all' || f.period !== 'all' || f.language;
 
   return (
@@ -112,8 +114,7 @@ export default function StatsPage() {
         <div className="head-text">
           <h1 className="h-page">Stats</h1>
           <p className="lede">
-            {s.watchedCount.toLocaleString()} titles watched
-            {s.byCategory.length ? `: ${[...s.byCategory].sort((a, b) => b.count - a.count).slice(0, 4).map(countLabel).join(', ')}` : ''}.
+            {watchedShows.toLocaleString()} distinct titles watched.
           </p>
         </div>
         <Link href={`/wrapped/${thisYear}`} className="btn sm primary">
@@ -121,6 +122,14 @@ export default function StatsPage() {
         </Link>
       </header>
 
+      <section className="insight-strip" aria-label="Your viewing overview">
+        <div><span className="muted small">Distinct titles</span><strong>{watchedShows.toLocaleString()}</strong></div>
+        <div><span className="muted small">Episodes logged</span><strong>{fmt(s.episodes)}</strong></div>
+        <div><span className="muted small">Hours logged (est.)</span><strong>{fmt(s.hours)}</strong></div>
+        <div><span className="muted small">Rated titles</span><strong>{s.ratedCount}</strong></div>
+      </section>
+      {watchedShows!==s.watchedCount && <p className="muted small">Matching anime seasons count as one title above. Detailed charts retain original logged records until reviewed.</p>}
+      <div className="insight-links"><Link className="btn sm" href="/taste">Your taste profile</Link><Link className="btn sm" href="/fingerprint">Find your next watch</Link><Link className="btn sm ghost" href="/diary">Watch history</Link></div>
       <div className="toolbar filter-bar" aria-label="Filter every chart">
         <select id="st-period" className="select" value={f.period} onChange={set('period')} aria-label="Period">
           <option value="all">All time</option>

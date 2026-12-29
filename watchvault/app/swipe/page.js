@@ -5,7 +5,7 @@ import { SWIPE_SHELVES, buildDeck, createRoom, itemKey, joinRoom, recordSwipe, r
 import { LANGUAGES } from '@/lib/catalog';
 import { addTitle } from '@/lib/actions';
 import { profilesByIds, displayName } from '@/lib/social';
-import { removeEntries, useEntries, viewMemory } from '@/lib/store';
+import { getStoreEntries, removeEntries, useEntries, viewMemory } from '@/lib/store';
 import SwipeDeck from '@/components/SwipeDeck';
 import Poster from '@/components/Poster';
 import { DetailSheet } from '@/components/Tiles';
@@ -21,7 +21,7 @@ export default function SwipePage() {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState('solo'); // solo | group
   const [room, setRoom] = useState(null);
-  const { lookup } = useEntries();
+  const { lookup, entries, error: vaultError } = useEntries();
 
   useEffect(() => {
     viewMemory.set('swipe', { shelf, language });
@@ -40,30 +40,39 @@ export default function SwipePage() {
   }, []);
 
   useEffect(() => {
-    if (mode !== 'solo') return;
+    if (mode !== 'solo' || !entries) return;
+    let alive=true;
     setDeck(null);
     setError(null);
     buildDeck(shelf, { language, round })
-      .then((d) => setDeck(d.slice(0, 60)))
-      .catch((e) => setError(e.message));
-  }, [shelf, language, round, mode]);
+      .then((d) => alive&&setDeck(d.slice(0, 60)))
+      .catch((e) => alive&&setError(e.message));
+    return ()=>{alive=false};
+  }, [shelf, language, round, mode, Boolean(entries)]);
 
-  const onVote = useCallback((item, verdict) => recordSwipe(item, verdict), []);
-  const onUndo = useCallback(
-    (item) => {
-      undoSwipe(item);
-      const e = lookup(item);
-      if (e) removeEntries([e.id]).catch(() => {});
-    },
-    [lookup]
-  );
+  const onVote=useCallback((item,verdict)=>recordSwipe(item,verdict),[]);
+  const onUndo=useCallback(async(item,verdict,result)=>{
+    if(result?.alreadySaved)return false;
+    const created=result?.created;
+    if(created){
+      const current=getStoreEntries().find(e=>e.id===created.id);
+      // Never remove another season, an existing record, or a record edited since the swipe.
+      if(!current || current.updated_at!==created.updated_at || current.status!==created.status) {
+        toast('This title has changed in your vault; its progress was kept.');
+        return false;
+      }
+      await removeEntries([created.id]);
+    }
+    await undoSwipe(item);
+    return true;
+  },[]);
 
   return (
     <div className="swipe-page">
       <header className="page-head">
         <div className="head-text">
           <h1 className="h-page">Swipe</h1>
-          <p className="muted">{mode === 'solo' ? 'Flick through trailers and covers. ♥ saves it, ✓ marks it done, ✕ teaches us what you don’t like.' : 'Everyone in the room swipes the same deck. Anything you all like is a match.'}</p>
+          <p className="muted">{mode === 'solo' ? 'Discover titles you have not saved or swiped. ♥ Save · ✓ Already seen · ✕ Not for me.' : 'Everyone in the room swipes the same deck. Anything you all like is a match.'}</p>
         </div>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={mode === 'solo'} className={`tab-btn ${mode === 'solo' ? 'on' : ''}`} onClick={() => setMode('solo')}>
@@ -99,7 +108,7 @@ export default function SwipePage() {
 
       {mode === 'solo' && (
         <>
-          {error && <p className="notice error">{error}</p>}
+          {(error || vaultError) && <p className="notice error">{error || vaultError} <button className="btn sm" onClick={()=>setRound(r=>r+1)}>Retry</button></p>}
           {!deck && !error && <div className="skeleton swipe-skeleton" />}
           {deck && !deck.length && (
             <div className="empty">
@@ -109,7 +118,7 @@ export default function SwipePage() {
               </button>
             </div>
           )}
-          {deck?.length > 0 && <SwipeDeck key={`${shelf}${language}${round}`} deck={deck} onVote={onVote} onUndo={onUndo} onEmpty={() => setRound((r) => r + 1)} />}
+          {deck?.length > 0 && <SwipeDeck key={`${shelf}${language}${round}`} deck={deck} onVote={onVote} onUndo={onUndo} alreadySaved={lookup} onEmpty={() => setRound((r) => r + 1)} />}
         </>
       )}
 

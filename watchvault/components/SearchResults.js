@@ -1,5 +1,6 @@
 'use client';
 
+import { collapseAnime, identityKey } from '@/lib/animeIdentity.mjs';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LANGUAGES, SEARCH_GENRES, discoverTitles, searchEverything } from '@/lib/catalog';
@@ -127,11 +128,12 @@ export default function SearchResults({ q, f, onPick }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
-  const [showMine, setShowMine] = useState(false);
+  const [hideSaved, setHideSaved] = useState(null);
   const { lookup, entries } = useEntries();
   const ai = useAiEnabled();
   const req = useRef(0);
   const term = q.trim();
+  const hideMine = hideSaved ?? !term;
   const key = `search:${term}|${f.type}|${f.year}|${f.language}|${f.country}|${f.genre}|${f.dub || ''}`;
 
   useEffect(() => {
@@ -152,7 +154,7 @@ export default function SearchResults({ q, f, onPick }) {
         let r;
         if (f.type === 'shortdrama') {
           const found = term
-            ? (await searchEverything(term, { type: 'tv' })).items.filter((i) => i.mediaType === 'tv' && (!f.language || i.originalLanguage === f.language) && (!f.country || i.originCountry === f.country) && (!f.year || String(i.year) === String(f.year)))
+            ? (await searchEverything(term, { type: 'tv' })).items.filter((i) => i.mediaType === 'tv' && (!f.language || i.language === f.language) && (!f.country || i.countries?.includes(f.country)) && (!f.year || String(i.year) === String(f.year)))
             : [];
           r = {
             items: found.map((i) => ({ ...i, category: 'shortdrama' })),
@@ -175,6 +177,7 @@ export default function SearchResults({ q, f, onPick }) {
           const d = await discoverTitles({ ...f, page: 1 });
           r = { items: d.items, people: [], more: d.more };
         }
+        r={...r,items:collapseAnime(r.items)};
         if (f.dub && !isShelf(f.type)) r = { ...r, people: [], items: await applyDub(r.items, f.dub), note: 'English dub info covers anime only, from the community-kept MAL-Dubs list.' };
         if (id !== req.current) return;
         viewMemory.set(key, r);
@@ -194,11 +197,13 @@ export default function SearchResults({ q, f, onPick }) {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function more() {
+    const request=req.current;
     setBusy(true);
     try {
       const d = await discoverTitles({ ...f, page: page + 1 });
       d.items = await applyDub(d.items, f.dub);
-      const next = { ...res, items: [...res.items, ...d.items.filter((i) => !res.items.some((x) => x.sourceId === i.sourceId && x.mediaType === i.mediaType))], more: d.more };
+      if(request!==req.current)return;
+      const next = { ...res, items: collapseAnime([...res.items, ...d.items]), more: d.more };
       viewMemory.set(key, next);
       setRes(next);
       setPage(page + 1);
@@ -218,11 +223,12 @@ export default function SearchResults({ q, f, onPick }) {
     // "Show more" keeps what was already decided for the first page
     const seen = prev && prev.items[0] && res.items[0] && k(prev.items[0]) === k(res.items[0]) ? new Set(prev.items.map(k)) : null;
     const keys = seen ? new Set(mineRef.current.keys) : new Set();
-    for (const i of res.items) if (!(seen && seen.has(k(i))) && lookup(i)) keys.add(k(i));
+    for (const i of [...res.items,...Object.values(res.shelves||{}).flat()]) if (!(seen && seen.has(k(i))) && lookup(i)) keys.add(k(i));
     mineRef.current = { res, keys };
   }
-  const mineCount = res ? res.items.filter((i) => mineRef.current.keys.has(`${i.source}:${i.mediaType}:${i.sourceId}`)).length : 0;
-  const items = res ? (term || showMine ? res.items : res.items.filter((i) => !mineRef.current.keys.has(`${i.source}:${i.mediaType}:${i.sourceId}`))) : [];
+  const shelfItems=Object.values(res?.shelves||{}).flat();
+  const mineCount = res ? [...res.items,...shelfItems].filter((i) => mineRef.current.keys.has(identityKey(i)) || (!res.items.includes(i)&&lookup(i))).length : 0;
+  const items = res && (!hideMine||entries) ? (hideMine ? res.items.filter((i) => !mineRef.current.keys.has(identityKey(i))) : res.items) : [];
 
   return (
     <>
@@ -265,8 +271,9 @@ export default function SearchResults({ q, f, onPick }) {
 
       <section className="section">
         {res?.people?.length > 0 && <h2 className="h-section">Titles</h2>}
-        {!term && mineCount > 0 && <button type="button" className="btn sm ghost" onClick={()=>setShowMine(v=>!v)}>{showMine?'Hide saved titles':`Show ${mineCount} already in your vault`}</button>}
-        {res && !busy && !items.length && (!mineCount || term) && (
+        {res && <label className="discovery-toggle"><input type="checkbox" checked={hideMine} onChange={e=>{setHideSaved(e.target.checked); if(e.target.checked)mineRef.current.keys=new Set([...res.items,...shelfItems].filter(i=>lookup(i)).map(identityKey));}} /> Hide titles already in my vault {hideMine&&mineCount>0&&<span className="muted small">· {mineCount} hidden</span>}</label>}
+        {res && !busy && !items.length && hideMine && mineCount>0 && <p className="muted">Matching titles are already in your vault. Turn off Hide saved titles to see them.</p>}
+        {res && !busy && !items.length && !(hideMine&&mineCount>0) && (
           <p className="muted">{filtered ? 'Nothing matches with these filters. Try clearing one.' : 'No titles match. Try another spelling, the original-language title, or an actor’s name.'}</p>
         )}
         <div className="grid-posters">
@@ -280,13 +287,13 @@ export default function SearchResults({ q, f, onPick }) {
       </section>
 
       {res?.shelves &&
-        SHELF_KINDS.filter((k) => res.shelves[k.id]?.length).map((k) => (
+        SHELF_KINDS.filter((k) => res.shelves[k.id]?.some(i=>!hideMine||!mineRef.current.keys.has(identityKey(i)))).map((k) => (
           <section key={k.id} className="section">
             <h2 className="h-section">
               {k.icon} {k.label}
             </h2>
             <div className="shelf-track">
-              {res.shelves[k.id].map((i) => (
+              {res.shelves[k.id].filter(i=>!hideMine||!mineRef.current.keys.has(identityKey(i))).map((i) => (
                 <TitleTile key={`${i.source}-${i.sourceId}`} item={i} />
               ))}
             </div>

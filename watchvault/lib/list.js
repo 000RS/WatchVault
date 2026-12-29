@@ -29,7 +29,7 @@ export function snapshotFromTitle(t) {
     popularity: t.popularity ?? null,
     tmdb_rating: t.source === 'tmdb' && t.rating ? Number(Number(t.rating).toFixed(1)) : null,
     release_date: /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? t.date : null,
-    ...(t.meta && Object.keys(t.meta).length ? { meta: t.meta } : {}),
+    ...((t.meta || t.format || t.animeAliases?.length || t.names?.length) ? { meta: { ...t.meta, ...(t.format ? { animeFormat:t.format } : {}), ...((t.animeAliases?.length || t.names?.length) ? { animeAliases:[...new Set([...(t.animeAliases||[]),...(t.names||[])])].slice(0,30) } : {}) } } : {}),
   };
 }
 
