@@ -1,69 +1,66 @@
-// Search that forgives spelling: tries the text as typed plus common spelling variants,
-// and returns titles and people (actors, directors, writers from every country).
-// GET /api/search?q=chota+bheem&type=all|movie|tv|anime&year=2019
-
+// Title and people search: retrieve exact query candidates first, then bounded
+// fallback phrases and spelling variants; rank all candidates by the ORIGINAL query.
 import { tmdbServer, mapLimit } from '@/lib/tmdbServer';
 import { normalizeTmdb, normalizePerson } from '@/lib/catalog';
-import { bestSimilarity, spellingVariants } from '@/lib/match';
+import { searchRank, searchSimilarity, recoveryQueries, recoveryThreshold, shouldRecover } from '@/lib/searchRecovery.mjs';
 
-// Search results for films carry a language but no country, so guess the country from the language.
 const LANG_COUNTRY = { hi: ['IN'], ta: ['IN'], te: ['IN'], ml: ['IN'], kn: ['IN'], bn: ['IN', 'BD'], mr: ['IN'], pa: ['IN', 'PK'], ur: ['PK', 'IN'], ko: ['KR'], ja: ['JP'], zh: ['CN', 'TW', 'HK'], cn: ['CN', 'HK'], th: ['TH'], tr: ['TR'], fa: ['IR'], id: ['ID'], tl: ['PH'], vi: ['VN'] };
-
+const responseHeaders = {'cache-control':'public, s-maxage=3600, stale-while-revalidate=86400'};
 export async function GET(request) {
-  const sp = request.nextUrl.searchParams;
-  const q = (sp.get('q') || '').trim().slice(0, 120);
-  const type = sp.get('type') || 'all';
-  const year = Number(sp.get('year')) || null;
-  const language = sp.get('language') || '';
-  const country = (sp.get('country') || '').toUpperCase();
-  if (q.length < 1) return Response.json({ items: [], people: [] });
-
-  // Anime covers series and films, so it searches both (search/multi) and keeps only anime below
-  const path = type === 'movie' ? 'search/movie' : type === 'tv' ? 'search/tv' : 'search/multi';
-  const variants = [q, ...spellingVariants(q)];
-  try {
-    const first = await tmdbServer(path, { query: q, include_adult: 'false' });
-    const firstCount = (first.results || []).filter((r) => r.media_type !== 'person').length;
-    // Only spend extra requests when the text as typed found little.
-    const extra = firstCount >= 6 ? [] : variants.slice(1, 11);
-    const more = await mapLimit(extra, 6, (v) => tmdbServer(path, { query: v, include_adult: 'false' }));
-
-    const items = new Map();
-    const people = new Map();
-    let bestVariant = null;
-    const take = (res, v, bonus) => {
-      for (const r of res?.results || []) {
-        const mt = r.media_type || (type === 'movie' ? 'movie' : 'tv');
-        if (mt === 'person') {
-          const p = normalizePerson(r);
-          const sim = Math.max(bestSimilarity(q, [p.name]), bestSimilarity(v, [p.name]) * 0.97);
-          const score = sim + Math.min(0.3, Math.log10(p.popularity + 1) / 8) + bonus;
-          if (!people.has(p.id) || people.get(p.id).score < score) people.set(p.id, { ...p, score });
-          continue;
-        }
-        if (mt !== 'movie' && mt !== 'tv') continue;
-        const it = normalizeTmdb(r, mt);
-        if (year && it.year !== year) continue;
-        if (language && it.language !== language) continue;
-        if (country && !(it.countries?.length ? it.countries.includes(country) : LANG_COUNTRY[it.language]?.includes(country))) continue;
-        const sim = Math.max(bestSimilarity(q, [it.title, it.originalTitle]), bestSimilarity(v, [it.title, it.originalTitle]) * 0.97);
-        const score = sim + Math.min(0.25, Math.log10((it.voteCount || 0) + 1) / 14) + bonus;
-        const k = `${mt}:${it.sourceId}`;
-        if (!items.has(k) || items.get(k).score < score) items.set(k, { ...it, score });
-        if (v !== q && sim > 0.8 && (!bestVariant || sim > bestVariant.sim)) bestVariant = { text: it.title, sim };
+  const sp=request.nextUrl.searchParams;
+  const q=(sp.get('q')||'').trim().slice(0,120);
+  const requested=sp.get('type')||'all';
+  const type=['all','movie','tv','anime'].includes(requested)?requested:'all';
+  const year=Number(sp.get('year'))||null;
+  const language=sp.get('language')||'';
+  const country=(sp.get('country')||'').toUpperCase();
+  if(!q)return Response.json({items:[],people:[],didYouMean:null});
+  const path=type==='movie'?'search/movie':type==='tv'?'search/tv':'search/multi';
+  const byItem=new Map(),byPerson=new Map();
+  function take(data,direct) {
+    for (const raw of data?.results || []) {
+      if(raw.adult)continue;
+      const mt=raw.media_type || (type==='movie'?'movie':'tv');
+      if(mt==='person'){
+        if(type!=='all'||year||language||country)continue;
+        const item=normalizePerson(raw),similarity=searchSimilarity(q,[item.name]);
+        if(similarity<recoveryThreshold(q))continue;
+        const score=similarity+Math.min(.065,Math.log10((item.popularity||0)+1)/65)+(direct?.015:0);
+        if(!byPerson.has(item.id)||byPerson.get(item.id).score<score)byPerson.set(item.id,{...item,score});
+        continue;
       }
-    };
-    take(first, q, 0.2);
-    extra.forEach((v, i) => take(more[i], v, 0));
-
-    let list = [...items.values()].sort((a, b) => b.score - a.score);
-    if (type === 'anime') list = list.filter((i) => i.category === 'anime');
-    const ppl = [...people.values()].filter((p) => p.score > 0.75).sort((a, b) => b.score - a.score).slice(0, 8);
-    return Response.json(
-      { items: list.slice(0, 40), people: ppl, didYouMean: firstCount < 2 && bestVariant ? bestVariant.text : null },
-      { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } }
-    );
-  } catch (e) {
-    return Response.json({ error: e.message || 'Search failed', items: [], people: [] }, { status: e.status || 500 });
+      if(!['movie','tv'].includes(mt))continue;
+      const item=normalizeTmdb(raw,mt);
+      if(type==='anime'&&item.category!=='anime')continue;
+      if(year&&item.year!==year)continue;
+      if(language&&item.language!==language)continue;
+      if(country&&!(item.countries?.length?item.countries.includes(country):LANG_COUNTRY[item.language]?.includes(country)))continue;
+      const {similarity,score}=searchRank(q,item,{direct});
+      // A genuine provider result can include a searchable alternate title that
+      // the short result doesn't expose. Retain direct hits but reject unrelated
+      // fallback results when their original title has no plausible resemblance.
+      if(!direct&&similarity<recoveryThreshold(q))continue;
+      const id=mt+':'+item.sourceId;
+      if(!byItem.has(id)||byItem.get(id).score<score)byItem.set(id,{...item,score,similarity,direct});
+    }
+  }
+  try{
+    const search=v=>tmdbServer(path,{query:v,include_adult:'false'});
+    take(await search(q),true);
+    const first=[...byItem.values()];
+    // Raw result count is NOT evidence of a match; check relevant, filtered hits.
+    if(q.length>=2 && shouldRecover(q,[...first,...byPerson.values()])){
+      const variants=recoveryQueries(q,10);
+      const more=await mapLimit(variants,4,search);
+      more.forEach(res=>take(res,false));
+    }
+    const list=[...byItem.values()].sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
+    const best=list[0];
+    const didYouMean=best&&!best.direct&&best.similarity>=recoveryThreshold(q)&&!first.some(i=>i.similarity>=.89)?best.title:null;
+    const items=list.slice(0,40).map(({direct,similarity,...item})=>item);
+    const people=[...byPerson.values()].sort((a,b)=>b.score-a.score).slice(0,8);
+    return Response.json({items,people,didYouMean},{headers:responseHeaders});
+  }catch(error){
+    return Response.json({error:error.message||'Search failed',items:[],people:[]},{status:error.status||500});
   }
 }

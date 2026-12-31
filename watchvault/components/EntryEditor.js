@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AUDIO, CATEGORIES, DUB_LANGS, SHORT_APPS, STATUS_LABEL, episodesUpTo, isScreen, kindInfo, kindOf, seasonsFinished, statusesFor } from '@/lib/categories';
 import { progressFor } from '@/lib/list';
 import { updateEntry } from '@/lib/store';
@@ -40,6 +40,8 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
   const [notes, setNotes] = useState(entry.notes || '');
   const [dateMode, setDateMode] = useState(entry.watched_from ? 'custom' : null);
   const [showEpisodes, setShowEpisodes] = useState(!compact);
+  const [saveState, setSaveState] = useState('idle');
+  const lastEdit = useRef(0);
 
   useEffect(() => {
     fillDetails(entry);
@@ -56,7 +58,16 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
   const total = entry.total_episodes ?? (counts.length ? counts.reduce((a, b) => a + b, 0) : null);
   const finished = useMemo(() => seasonsFinished(entry), [entry]);
 
-  const save = (patch) => updateEntry(entry.id, patch).catch((e) => toast(e.message, { kind: 'error' }));
+  const save = (patch) => {
+    const edit=++lastEdit.current;
+    setSaveState('saving');
+    return updateEntry(entry.id,patch).then(()=>{
+      if(edit===lastEdit.current)setSaveState('saved');
+    }).catch(e=>{
+      if(edit===lastEdit.current)setSaveState('error');
+      toast(e.message,{kind:'error'});
+    });
+  };
 
   function setStatus(status) {
     if (status === 'completed') return save(progressFor(entry, { status }));
@@ -302,7 +313,7 @@ export default function EntryEditor({ entry, compact = false, onRemoved }) {
       )}
 
       <div className="editor-foot">
-        <span className="saved-note">Changes save automatically</span>
+        <span className={`saved-note save-${saveState}`} role="status">{saveState==='saving'?'Saving changes…':saveState==='saved'?'All changes saved':saveState==='error'?'Change not saved — try again':'Changes save automatically'}</span>
       </div>
     </div>
   );

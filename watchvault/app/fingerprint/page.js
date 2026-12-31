@@ -1,7 +1,8 @@
 'use client';
 
+import { makeSavedIndex, identityKey } from '@/lib/animeIdentity.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useEntries } from '@/lib/store';
+import { getStoreEntries, useEntries } from '@/lib/store';
 import { LANGUAGES } from '@/lib/catalog';
 import { PRESETS, TROPE, TROPES, cachedTags, entryKey, fingerprintFromWatched, matchFingerprint, tagsForMany, watchedPool } from '@/lib/tags';
 import { dubOf, whenDubsReady } from '@/lib/dubs';
@@ -148,9 +149,9 @@ function FingerprintCard({ fp, big = false, children, onClick, active }) {
 
 /** Titles that fit a fingerprint, with filters. Leaves out what's in your vault. */
 function Matches({ fp }) {
-  const { lookup } = useEntries();
+  const { lookup, entries } = useEntries();
   const [media, setMedia] = useState('tv');
-  const [opt, setOpt] = useState({ language: '', ended: false, dub: false, gems: false, minRating: '' });
+  const [opt, setOpt] = useState({ language: '', ended: false, dub: false, gems: false, hideSaved:true, minRating: '' });
   const [res, setRes] = useState(null);
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -161,15 +162,16 @@ function Matches({ fp }) {
     const id = live.current;
     setBusy(true);
     try {
-      let r = await matchFingerprint(fp, { media, page: p, skip: (i) => Boolean(lookup(i)), ...opt });
+      let r = await matchFingerprint(fp, { media, page: p, skip: (i) => opt.hideSaved&&Boolean(lookup(i)), ...opt });
       if (media === 'anime' && opt.dub) {
         await whenDubsReady(r.map((x) => x.item));
         r = r.filter((x) => ['dub', 'partial'].includes(dubOf(x.item)));
       }
       if (id !== live.current) return;
       setRes((old) => {
-        const have = new Set((p === 1 ? [] : old || []).map((x) => `${x.item.mediaType}:${x.item.sourceId}`));
-        const fresh = r.filter((x) => !have.has(`${x.item.mediaType}:${x.item.sourceId}`));
+        const have = makeSavedIndex((p === 1 ? [] : old || []).map(x=>x.item));
+        const saved=makeSavedIndex(getStoreEntries());
+        const fresh = r.filter((x) => !have.lookup(x.item) && (!opt.hideSaved||!saved.lookup(x.item)));
         if (p > 1 && !fresh.length) setEnd(true);
         return [...(p === 1 ? [] : old || []), ...fresh];
       });
@@ -185,8 +187,8 @@ function Matches({ fp }) {
     live.current += 1;
     setRes(null);
     setEnd(false);
-    load(1);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+    if(entries)load(1);
+  }, [key,Boolean(entries)]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => setOpt({ ...opt, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   return (
@@ -238,6 +240,7 @@ function Matches({ fp }) {
           <input type="checkbox" checked={opt.gems} onChange={set('gems')} /> Hidden gems
         </label>
       </div>
+      <label className="discovery-toggle"><input type="checkbox" checked={opt.hideSaved} onChange={set("hideSaved")} /> Hide titles already in my vault</label>
       {!res && (
         <div className="grid-posters">
           {Array.from({ length: 8 }, (_, i) => (

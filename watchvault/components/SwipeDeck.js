@@ -5,13 +5,14 @@ import { trailerFor } from '@/lib/swipe';
 import { itemByline } from '@/lib/shelves';
 import { isScreen, kindInfo, statusLabel } from '@/lib/categories';
 import { Icon } from './Icons';
+import { toast } from '@/lib/toast';
 
 /**
  * One card at a time, full height. Drag or flick left (not for me) / right (want it),
  * tap ✓ if you've already seen it. Keyboard: ← → and ↓, space for the trailer.
  * `onVote(item, verdict)` gets 'like' | 'seen' | 'skip'. `allowSeen` hides ✓ in group rooms.
  */
-export default function SwipeDeck({ deck, onVote, onUndo, onEmpty, allowSeen = true, labels = {} }) {
+export default function SwipeDeck({ deck, onVote, onUndo, onEmpty, allowSeen = true, labels = {}, alreadySaved }) {
   const [i, setI] = useState(0);
   const [history, setHistory] = useState([]);
   const [drag, setDrag] = useState(null); // { x0, dx }
@@ -21,6 +22,7 @@ export default function SwipeDeck({ deck, onVote, onUndo, onEmpty, allowSeen = t
   const card = deck[i];
   const next = deck[i + 1];
   const busy = useRef(false);
+  useEffect(()=>{if(card && alreadySaved?.(card) && !busy.current)setI(x=>x+1);},[card,alreadySaved]);
 
   useEffect(() => {
     setPlay(false);
@@ -39,24 +41,28 @@ export default function SwipeDeck({ deck, onVote, onUndo, onEmpty, allowSeen = t
       if (!card || busy.current) return;
       busy.current = true;
       setLeaving(verdict === 'like' ? 'right' : verdict === 'skip' ? 'left' : 'down');
-      setTimeout(() => {
-        onVote(card, verdict);
-        setHistory((h) => [...h, { idx: i, verdict }]);
-        setI((x) => x + 1);
-        setLeaving(null);
-        setDrag(null);
-        busy.current = false;
-      }, 220);
+      setTimeout(async () => {
+        try {
+          const result=await onVote(card,verdict);
+          setHistory(h=>[...h,{idx:i,verdict,result}]);
+          setI(x=>x+1);
+        } catch(e) { toast(e.message||'Could not save swipe. Try again.',{kind:'error'}); }
+        finally {setLeaving(null);setDrag(null);busy.current=false;}
+      },220);
     },
     [card, i, onVote]
   );
 
-  function undo() {
-    const last = history[history.length - 1];
-    if (!last) return;
-    setHistory((h) => h.slice(0, -1));
-    setI(last.idx);
-    onUndo?.(deck[last.idx], last.verdict);
+  async function undo() {
+    const last=history[history.length-1];
+    if(!last||!onUndo||busy.current)return;
+    busy.current=true;
+    try {
+      const restored=await onUndo(deck[last.idx],last.verdict,last.result);
+      setHistory(h=>h.slice(0,-1));
+      if(restored!==false)setI(last.idx);
+    } catch(e){toast(e.message,{kind:'error'});}
+    finally{busy.current=false;}
   }
 
   useEffect(() => {
@@ -131,7 +137,7 @@ export default function SwipeDeck({ deck, onVote, onUndo, onEmpty, allowSeen = t
           )}
           <div className="swipe-info">
             <div className="swipe-tags">
-              <span className="pill">{isScreen(card) ? (card.mediaType === 'movie' ? 'Film' : card.mediaType === 'anime' ? 'Anime' : 'Series') : `${k.icon} ${card.meta?.type || k.noun}`}</span>
+              <span className="pill">{isScreen(card) ? (card.mediaType === 'movie' ? 'Film' : card.category === 'anime' ? 'Anime' : 'Series') : `${k.icon} ${card.meta?.type || k.noun}`}</span>
               {card.genres?.slice(0, 2).map((g) => (
                 <span key={g} className="pill">
                   {g}
@@ -156,7 +162,7 @@ export default function SwipeDeck({ deck, onVote, onUndo, onEmpty, allowSeen = t
       </div>
 
       <div className="swipe-actions">
-        <button className="swipe-btn small" onClick={undo} disabled={!history.length} aria-label="Undo">
+        <button className="swipe-btn small" onClick={undo} disabled={!onUndo || !history.length || Boolean(leaving)} aria-label="Undo">
           <Icon.Back width={18} height={18} />
         </button>
         <button className="swipe-btn skip" onClick={() => vote('skip')} aria-label="Not for me">

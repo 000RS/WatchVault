@@ -1,5 +1,7 @@
 'use client';
 
+import { groupVaultEntries } from '@/lib/animeIdentity.mjs';
+import { searchSimilarity } from '@/lib/searchRecovery.mjs';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useEntries, restoreScroll, viewMemory } from '@/lib/store';
@@ -141,7 +143,7 @@ export default function ListPage() {
       (e) =>
         (category === 'all' || e.category === category) &&
         (status === 'all' || (status === 'fav' ? e.favourite : e.status === status)) &&
-        (!needle || e.title.toLowerCase().includes(needle) || (e.original_title || '').toLowerCase().includes(needle) || (e.tags || []).some((t) => t.includes(needle))) &&
+        (!needle || e.title.toLowerCase().includes(needle) || (e.original_title || '').toLowerCase().includes(needle) || (needle.length>=4 && searchSimilarity(needle,[e.title,e.original_title,...(e.meta?.animeAliases||[])].filter(Boolean))>=0.84) || (e.tags || []).some((t) => t.includes(needle))) &&
         (!fx.genre || (e.genres || []).includes(fx.genre)) &&
         (!fx.language || e.original_language === fx.language) &&
         (!fx.country || e.origin_country === fx.country) &&
@@ -397,8 +399,8 @@ export default function ListPage() {
         </div>
       ) : (
         <div className="grid-posters" data-mylist>
-          {shown.map((e) => (
-            <EntryTile key={e.id} entry={e} selecting={selecting} selected={selected.has(e.id)} onToggle={toggle} />
+          {(selecting?shown.map(entry=>({entry,members:[]})):groupVaultEntries(shown)).map(({entry:e,members}) => (
+            <EntryTile key={e.id} entry={e} members={members} selecting={selecting} selected={selected.has(e.id)} onToggle={toggle} />
           ))}
         </div>
       )}
@@ -450,8 +452,8 @@ function Group({ name, list, selecting, selected, onToggle }) {
         {name} <span className="muted small">{list.length}</span>
       </h2>
       <div className="grid-posters">
-        {shown.map((e) => (
-          <EntryTile key={e.id} entry={e} selecting={selecting} selected={selected.has(e.id)} onToggle={onToggle} />
+        {(selecting?shown.map(entry=>({entry,members:[]})):groupVaultEntries(shown)).map(({entry:e,members}) => (
+          <EntryTile key={e.id} entry={e} members={members} selecting={selecting} selected={selected.has(e.id)} onToggle={onToggle} />
         ))}
       </div>
       {list.length > shown.length && (

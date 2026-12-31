@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getTitleFull, runSpan } from '@/lib/catalog';
 import { Credits, WhereToWatch } from '@/components/TitleExtras';
-import { AddOptions, MoreLike } from '@/components/Tiles';
+import { AddOptions, MoreLike, TrackFullShow } from '@/components/Tiles';
 import AskPanel, { useAiEnabled } from '@/components/Ask';
 import { CATEGORY_LABEL } from '@/lib/categories';
 import { snapshotFromTitle } from '@/lib/list';
@@ -65,7 +65,7 @@ export default function TitlePage() {
 
   // New seasons, episodes or posters flow into your saved copy automatically.
   useEffect(() => {
-    if (!title || !entry || String(entry.id).startsWith('tmp-') || entry.source !== title.source) return;
+    if (!title || !entry || String(entry.id).startsWith('tmp-') || (entry.source !== title.source || String(entry.source_id)!==String(title.sourceId))) return;
     const fresh = snapshotFromTitle(title);
     const changed = SNAPSHOT_KEYS.filter((k) => fresh[k] != null && JSON.stringify(fresh[k]) !== JSON.stringify(entry[k] ?? null));
     if (changed.length) updateEntry(entry.id, Object.fromEntries(changed.map((k) => [k, fresh[k]])), { delay: 0 }).catch(() => {});
@@ -126,7 +126,7 @@ export default function TitlePage() {
         <div className="stack">
           {view.overview && <p className="overview">{view.overview}</p>}
           {view.genres?.length > 0 && <p className="muted">{view.genres.join(', ')}</p>}
-          {src === 'tmdb' && (
+          {(title || src === 'tmdb') && (
             <div className="panel">
               <h2 className="h-sub">Where to watch</h2>
               {full ? <WhereToWatch providers={full.providers} /> : <div className="skeleton" style={{ height: 52, aspectRatio: 'auto' }} />}
@@ -139,6 +139,8 @@ export default function TitlePage() {
           )}
           {ask && title && <AskPanel starter={`How should I watch ${title.title}${title.year ? ` (${title.year})` : ''}? Tell me where it streams for me, what to watch first if it's part of a bigger story, and anything I should know.`} />}
           {full && <Credits full={full} />}
+          <TrackFullShow title={title} entry={entry} onDone={()=>router.push(`/title/tmdb/tv/${title.sourceId}`)} />
+          {title?.source==="tmdb" && entry?.source==="anilist" && <p className="notice">Existing season progress is preserved. Use Vault Doctor to review and link the full show.</p>}
           {title?.seasons?.length > 0 && (
             <div className="panel">
               <h2 className="h-sub">Seasons</h2>
@@ -160,7 +162,7 @@ export default function TitlePage() {
           {entry ? (
             <>
               <h2 className="h-sub">In your list</h2>
-              <EntryEditor key={entry.id} entry={entry} onRemoved={() => {}} />
+              {String(entry.id).startsWith('tmp-') ? <p className="tracking-saving" role="status">Adding to your vault… episode controls will be ready in a moment.</p> : <EntryEditor key={entry.id} entry={entry} onRemoved={() => {}} />}
             </>
           ) : (
             <AddPanel title={title} />

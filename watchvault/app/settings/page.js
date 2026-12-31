@@ -7,6 +7,7 @@ import { saveProfile, useEntries } from '@/lib/store';
 import { CATEGORIES } from '@/lib/categories';
 import ExportSheet from '@/components/ExportSheet';
 import MenuSettings from '@/components/MenuSettings';
+import MotionSetting from '@/components/MotionSetting';
 import { NewPassword } from '@/components/AppShell';
 import { HOME_SECTIONS, withDefaults } from '@/components/Vault';
 import { Icon } from '@/components/Icons';
@@ -38,6 +39,7 @@ export default function SettingsPage() {
     return (
       <div className="settings">
         <h1 className="h-page">Settings</h1>
+        <MotionSetting />
         <p className="notice">
           Profiles need the v2 database upgrade. Run <b>supabase/upgrade_v2.sql</b> in Supabase, then reload this page.
         </p>
@@ -52,6 +54,7 @@ export default function SettingsPage() {
   return (
     <div className="settings">
       <h1 className="h-page">Settings</h1>
+        <MotionSetting />
 
       <section>
         <h2 className="group-title">Profile</h2>

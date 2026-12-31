@@ -1,4 +1,6 @@
 import './globals.css';
+import './qol.css';
+import { MotionInit } from '@/components/MotionSetting';
 import AppShell from '@/components/AppShell';
 
 export const metadata = {
@@ -25,6 +27,7 @@ export default function RootLayout({ children }) {
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter+Tight:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" />
       </head>
       <body>
+        <MotionInit />
         <AppShell>{children}</AppShell>
       </body>
     </html>

@@ -1,4 +1,5 @@
 'use client';
+import { collapseAnime, identityKey, groupVaultEntries } from './animeIdentity.mjs';
 
 // Story elements ("tropes") for any film, series or anime, from free sources:
 // TMDB keywords for films and series, AniList tags (with a 0-100 strength) for anime.
@@ -319,8 +320,8 @@ export async function matchFingerprint(fp, { media = 'tv', skip = () => false, p
   ];
   const pages = await Promise.all(asks.map((a) => findByTropes({ ...filters, must: a.must, never: fp.never || [], media, page: a.page }).catch(() => [])));
   const seen = new Set();
-  const items = pages.flat().filter((i) => {
-    const k = `${i.mediaType}:${i.sourceId}`;
+  const items = collapseAnime(pages.flat()).filter((i) => {
+    const k = identityKey(i);
     if (seen.has(k) || skip(i)) return false;
     seen.add(k);
     return true;
@@ -342,8 +343,7 @@ export const entryKey = keyOf;
 
 /** Every film, series and anime you've watched (finished, watching or dropped), newest first. */
 export function watchedPool(entries, cap = 600) {
-  return (entries || [])
-    .filter((e) => isScreen(e) && ['completed', 'watching', 'dropped'].includes(e.status))
+  return groupVaultEntries((entries || []).filter((e) => isScreen(e) && ['completed', 'watching', 'dropped'].includes(e.status))).map(g=>g.members.find(e=>e.favourite)||g.members.find(e=>e.status==='completed')||g.entry)
     .sort((a, b) => String(b.watched_to || b.updated_at || '').localeCompare(String(a.watched_to || a.updated_at || '')))
     .slice(0, cap);
 }

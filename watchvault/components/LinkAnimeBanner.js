@@ -26,7 +26,7 @@ export default function LinkAnimeBanner() {
     try {
       const r = await linkAnimeToTmdb((done, total) => setProgress({ done, total }));
       setResult(r);
-      if (r.done) toast(`Merged ${r.done} anime into full shows`);
+      if (r.done) toast(`Linked ${r.done} anime to full shows`);
     } catch (e) {
       setResult({ done: 0, review: [], failed: [{ entry: { id: 'all', title: 'Every title' }, error: e.message }] });
     } finally {
@@ -43,17 +43,16 @@ export default function LinkAnimeBanner() {
           <div className="stack-sm">
             <h2 className="h-sub">{count} anime {count === 1 ? "needs" : "need"} one quick update</h2>
             <p className="muted">
-              They were saved one season at a time, so some shows look like they appear twice. Updating turns each one into a single show with every
-              season. Your progress, ratings and notes are kept.
+              Your vault groups matching season records automatically. Review old entries to link safe first-season matches to the full show; later seasons and conflicting records stay intact.
             </p>
           </div>
           <button className="btn primary" onClick={run}>
-            Update now
+            Review season records
           </button>
         </div>
       )}
 
-      <Sheet open={open} onClose={() => !progress && setOpen(false)} title="Updating your anime" wide>
+      <Sheet open={open} onClose={() => !progress && setOpen(false)} title="Review anime seasons" wide>
         {progress && (
           <div className="stack-sm">
             <p className="muted">
@@ -68,7 +67,7 @@ export default function LinkAnimeBanner() {
         {result && (
           <div className="stack">
             <p className="lede">
-              {result.done ? `${result.done} merged.` : 'Nothing merged automatically.'}{' '}
+              {result.done ? `${result.done} safely linked.` : 'No automatic links made.'}{' '}
               {result.kept ? `${result.kept} aren't on TMDB (specials, OVAs, shorts), so they stay as they are. ` : ''}
               {result.review.length ? `${result.review.length} need you to pick the right show.` : ''}
               {result.failed.length ? ` ${result.failed.length} hit a problem.` : ''}

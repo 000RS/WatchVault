@@ -12,9 +12,10 @@ import { CATEGORY_LABEL, CATEGORY_SHORT, audioLabel, completionPct, isScreen, ki
 import { itemByline } from '@/lib/shelves';
 import { ItemLinks } from './ItemLinks';
 import { getTitleFull, moreLike, runSpan } from '@/lib/catalog';
-import { addTitle, entryHref, itemHref } from '@/lib/actions';
+import { addTitle, entryHref, itemHref, trackFullAnime } from '@/lib/actions';
 import { toast } from '@/lib/toast';
 import { useEntries } from '@/lib/store';
+import { seasonBase } from '@/lib/animeIdentity.mjs';
 import { tilt } from './tilt';
 import { DUB_LABEL, useDub } from '@/lib/dubs';
 import Shelf from './Shelf';
@@ -29,24 +30,25 @@ function optionsFor(item) {
 }
 
 export function AddOptions({ item, onAdded }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null);
   async function add(o) {
-    setBusy(true);
+    if (busy) return;
+    setBusy(o.status);
     try {
-      await addTitle(item, o.status);
-      toast(`${item.title}: ${statusLabel(item, o.status).toLowerCase()}`);
+      const saved=await addTitle(item, o.status);
+      toast(`${saved.title}: ${statusLabel(saved).toLowerCase()}`);
       onAdded?.();
     } catch {
       /* addTitle already showed the error */
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
   return (
     <div className="add-grid">
       {optionsFor(item).map((o) => (
-        <button key={o.status} className={`btn ${o.primary ? 'primary' : ''} st-btn st-${o.status}`} disabled={busy} onClick={() => add(o)}>
-          {o.label}
+        <button key={o.status} className={`btn ${o.primary ? 'primary' : ''} st-btn st-${o.status}`} disabled={Boolean(busy)} onClick={() => add(o)}>
+          {busy === o.status ? 'Saving…' : o.label}
         </button>
       ))}
     </div>
@@ -57,16 +59,25 @@ export function AddOptions({ item, onAdded }) {
  * Everything about a title in a panel over the current page, so browsing never
  * loses your place. `item` is a catalogue title, `entry` one of your saved titles.
  */
-export function DetailSheet({ item, entry: given, open, onClose }) {
+export function TrackFullShow({ title, entry, onDone }) {
+  const [busy,setBusy]=useState(false);
+  const {index}=useEntries();
+  if(title?.source!=='tmdb'||title.category!=='anime'||title.mediaType!=='tv'||entry?.source!=='anilist'||!title.seasons?.length||index.get(`tmdb:tv:${title.sourceId}`))return null;
+  return <div className="panel stack-sm"><b>Track all seasons together</b><p className="muted small">Create a full-show tracker and keep the original season record. Choose your actual episode progress rather than guessing.</p><button className="btn primary sm" disabled={busy} onClick={async()=>{setBusy(true);try{await trackFullAnime(title);toast('Full-show tracker added. Your original season record is kept.');onDone?.();}catch(e){toast(e.message,{kind:'error'});}finally{setBusy(false);}}}>{busy?'Adding…':'Track full show'}</button></div>;
+}
+export function DetailSheet({ item, entry: given, members = [], open, onClose }) {
   const { lookup, index } = useEntries();
   const src = item?.source || given?.source;
   const type = item?.mediaType || given?.media_type;
   const id = item?.sourceId || given?.source_id;
-  const [full, setFull] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const identity = `${src}:${type}:${id}`;
+  const full = detail?.identity === identity ? detail.value : null;
 
   const screen = isScreen(item || given);
   useEffect(() => {
     if (!open || full) return;
+    const setFull = value => setDetail({ identity, value });
     if (!screen) return setFull({ title: item || null, cast: [], crew: [], companies: [], providers: null });
     let alive = true;
     getTitleFull(src, type, id)
@@ -89,7 +100,7 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
     t?.mediaType === 'movie' ? (t?.runtime ? `${t.runtime} min` : null) : t?.totalSeasons ? `${t.totalSeasons} ${t.totalSeasons === 1 ? 'season' : 'seasons'}` : null,
     t?.rating ? `${Number(t.rating).toFixed(1)}${t.source === 'tmdb' ? ' on TMDB' : '/10'}` : null,
   ].filter(Boolean);
-  const href = entry ? entryHref(entry) : t ? itemHref(t) : '#';
+  const href = t?.source === "tmdb" ? itemHref(t) : entry ? entryHref(entry) : t ? itemHref(t) : '#';
   const dub = useDub(t || (entry && { source: entry.source, mediaType: entry.media_type, sourceId: entry.source_id, title: entry.title, originalTitle: entry.original_title, year: entry.year, category: entry.category }));
   const how = entry && [entry.meta?.app, audioLabel(entry), entry.meta?.cinema ? 'Seen in a cinema' : null].filter(Boolean);
 
@@ -127,15 +138,19 @@ export function DetailSheet({ item, entry: given, open, onClose }) {
 
       <Overview text={t?.overview} loading={!full && !t?.overview} />
 
+      {t?.source==="tmdb" && entry?.source==="anilist" && <p className="notice">This show has a legacy season record. Your progress is preserved below. <Link href={itemHref(t)} onClick={onClose}>Open the full show.</Link> <Link href="/doctor" onClick={onClose}>Review the season link in Vault Doctor.</Link></p>}
+      <TrackFullShow title={t} entry={entry} onDone={()=>{}} />
+      {members.length>1 && <div className="panel stack-sm"><h4 className="h-sub">Existing season records</h4><p className="muted small">Grouped without changing your saved progress. Open any record to edit it.</p>{members.map(e=><Link key={e.id} href={entryHref(e)} onClick={onClose} className="group-row"><span>{e.title}</span><span className="muted small">{statusLabel(e)}</span></Link>)}</div>}
+      {t?.seasons?.length>0 && <div className="panel stack-sm"><h4 className="h-sub">All seasons</h4>{t.seasons.map(s=><div className="season-row" key={s.number}><span>{s.name||`Season ${s.number}`}</span><span className="muted small">{s.episodes} episodes</span></div>)}</div>}
       {entry && (
         <div className="panel" style={{ padding: 18 }}>
-          <EntryEditor entry={entry} compact onRemoved={() => {}} />
+          {String(entry.id).startsWith('tmp-') ? <p className="tracking-saving" role="status">Adding to your vault… episode controls will be ready in a moment.</p> : <EntryEditor key={entry.id} entry={entry} compact onRemoved={() => {}} />}
         </div>
       )}
 
       {t && t.sourceId && <ListsField title={t} />}
 
-      {src === 'tmdb' && (
+      {screen && (
         <div className="stack">
           <h4 className="h-sub">Where to watch</h4>
           {full ? <WhereToWatch providers={full.providers} compact /> : <div className="skeleton" style={{ height: 52, aspectRatio: 'auto' }} />}
@@ -179,8 +194,8 @@ export function TitleTile({ item, size = 'md', showMeta = true }) {
 
   async function quickAdd() {
     try {
-      await addTitle(item, 'completed');
-      toast(`${item.title}: ${statusLabel(item, 'completed').toLowerCase()}`);
+      const saved=await addTitle(item, 'completed');
+      toast(`${saved.title}: ${statusLabel(saved).toLowerCase()}`);
     } catch {
       /* addTitle already showed the error */
     }
@@ -222,7 +237,7 @@ export function TitleTile({ item, size = 'md', showMeta = true }) {
 }
 
 /** One of your own titles: tap for details and editing, or select in bulk. */
-export function EntryTile({ entry, selecting = false, selected = false, onToggle }) {
+export function EntryTile({ entry, members = [], selecting = false, selected = false, onToggle }) {
   const [open, setOpen] = useState(false);
   const pct = completionPct(entry);
   const body = (
@@ -258,7 +273,7 @@ export function EntryTile({ entry, selecting = false, selected = false, onToggle
       )}
       <div className="tile-meta">
         <button className="tile-title as-text" onClick={() => (selecting ? onToggle?.(entry.id) : setOpen(true))}>
-          {entry.title}
+          {members.length>1 ? seasonBase(entry.title) : entry.title}
           {isScreen(entry) && (entry.year || entry.origin_country) && (
             <span className="tile-year">
               {' '}
@@ -278,6 +293,8 @@ export function EntryTile({ entry, selecting = false, selected = false, onToggle
                 ? statusLabel(entry)
                 : `${statusLabel(entry)}, ${progressLabel(entry).toLowerCase()}`}
         </span>
+        <TrackFullShow title={t} entry={entry} onDone={()=>{}} />
+      {members.length>1 && <span className="tile-sub">{members.length} saved season records</span>}
         {entry.rating != null && <span className="tile-rating">{Number(entry.rating)}/10</span>}
       </div>
       {open && <DetailSheet entry={entry} open={open} onClose={() => setOpen(false)} />}

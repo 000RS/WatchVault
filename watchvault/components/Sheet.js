@@ -7,19 +7,23 @@ import { Icon } from './Icons';
 /** A panel that slides up on phones and appears centred on larger screens. */
 export default function Sheet({ open, onClose, title, children, wide = false, className = '' }) {
   const panel = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    const onKey = (e) => e.key === 'Escape' && close.current?.();
+    const previousFocus = document.activeElement;
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    panel.current?.focus();
+    panel.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === 'undefined') return null;
   return createPortal(

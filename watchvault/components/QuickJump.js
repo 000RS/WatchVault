@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useEntries } from '@/lib/store';
+import { searchSimilarity, recoveryThreshold } from '@/lib/searchRecovery.mjs';
 import { statusLabel } from '@/lib/categories';
 import Poster from './Poster';
 import { DetailSheet, flagOf } from './Tiles';
@@ -53,7 +54,8 @@ export default function QuickJump({ pages }) {
     if (n) {
       for (const e of entries || []) {
         const t = norm(e.title), o = norm(e.original_title);
-        const score = t.startsWith(n) ? 0 : t.includes(n) ? 1 : o.includes(n) ? 2 : -1;
+        const fuzzy = searchSimilarity(q,[e.title,e.original_title]);
+        const score = t.startsWith(n) ? 0 : t.includes(n) ? 1 : o.includes(n) ? 2 : fuzzy >= Math.max(.75,recoveryThreshold(q)) ? 3+(1-fuzzy) : -1;
         if (score >= 0) out.push({ kind: 'entry', e, score });
       }
       out.sort((a, b) => a.score - b.score || (b.e.updated_at || '').localeCompare(a.e.updated_at || ''));

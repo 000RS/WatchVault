@@ -1,8 +1,10 @@
+import { animeKind, collapseAnime, sameAnime, seasonNames, identityKey } from './animeIdentity.mjs';
 // Talks to TMDB (through our own /api/tmdb route) and AniList, and turns both
 // into one "title" shape the rest of the app uses. The normalize functions are
 // pure, so the server routes reuse them.
 
 import { categorize, genreIdsFor, genreNames } from './categories';
+import { recoveryQueries, recoveryThreshold, searchRank, searchSimilarity, shouldRecover, titleNames } from './searchRecovery.mjs';
 
 const IMG = 'https://image.tmdb.org/t/p/';
 const ANILIST = 'https://graphql.anilist.co';
@@ -78,7 +80,7 @@ export const ANI_FIELDS = `
   coverImage { large }
   bannerImage
   startDate { year month day }
-  episodes duration format status countryOfOrigin genres popularity
+  episodes duration format status countryOfOrigin genres popularity averageScore
   description(asHtml: false)
   nextAiringEpisode { episode airingAt }
 `;
@@ -125,6 +127,7 @@ export function normalizeAni(m) {
     totalSeasons: null,
     seasons: [],
     popularity: m.popularity ? m.popularity / 1000 : null,
+    rating: m.averageScore ? m.averageScore/10 : null,
     airing: ANI_STATUS[m.status] || m.status || null,
     endYear: m.status === 'FINISHED' ? m.endDate?.year || null : null,
     nextEpisode: m.nextAiringEpisode
@@ -216,19 +219,60 @@ export async function bestInLanguage(mediaType, language, page = 1) {
 export async function searchEverything(q, { type = 'all', year, language, country } = {}) {
   const qs = new URLSearchParams({ q, type, ...(year ? { year: String(year) } : {}), ...(language ? { language } : {}), ...(country ? { country } : {}) });
   const wantAnime = type === 'all' || type === 'anime';
-  const [main, ani] = await Promise.all([
+  const [mainResult, aniResult] = await Promise.allSettled([
     fetch(`/api/search?${qs}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Search is unavailable right now.');
       return d;
     }),
-    wantAnime ? searchAnime(q, 8).catch(() => []) : Promise.resolve([]),
+    wantAnime ? searchAnime(q, 8) : Promise.resolve([]),
   ]);
-  let items = main.items || [];
-  const known = new Set(items.flatMap((i) => [simple(i.title), simple(i.originalTitle)]));
-  const extra = ani.filter((a) => !a.names.some((n) => known.has(simple(n))) && (!year || a.year === Number(year)) && (!language || language === 'ja') && (!country || country === 'JP'));
-  items = items.concat(extra.slice(0, type === 'anime' ? 8 : 3));
-  return { items, people: type === 'all' ? main.people || [] : [], didYouMean: main.didYouMean || null };
+  const main = mainResult.status === 'fulfilled' ? mainResult.value : {items:[],people:[]};
+  let ani = aniResult.status === 'fulfilled' ? aniResult.value : [];
+  const mainItems = main.items || [];
+  if(wantAnime && q.trim().length >= 3 && shouldRecover(q,[...mainItems,...ani]) && aniResult.status==='fulfilled'){
+    // A small sequential fallback respects AniList's rate limits.
+    for(const v of recoveryQueries(q,5).slice(0,2)){
+      const more=await searchAnime(v,8).catch(()=>[]);
+      ani=ani.concat(more.filter(a=>searchSimilarity(q,titleNames(a))>=recoveryThreshold(q)));
+      if(!shouldRecover(q,ani))break;
+    }
+  }
+  if(mainResult.status==='rejected' && !ani.length) throw mainResult.reason;
+  const extra=ani.filter(a=>(!year||a.year===Number(year))&&(!language||language==='ja')&&(!country||a.countries?.includes(country)));
+  const candidates=await canonicalAnimeResults([...mainItems,...extra.slice(0,type==='anime'?12:5)]);
+  const items=candidates.map(item=>({item,score:searchRank(q,item,{direct:item.source==='tmdb'}).score}))
+    .sort((a,b)=>b.score-a.score||a.item.title.localeCompare(b.item.title)).map(row=>row.item);
+  const guess=main.didYouMean || (items[0]?.source==='anilist'&&searchSimilarity(q,titleNames(items[0]))>=.84&&searchSimilarity(q,[items[0].title])<1?items[0].title:null);
+  return {items,people:type==='all'?main.people||[]:[],didYouMean:guess};
+}
+
+// Resolve explicit season matches using the full-series provider. No fuzzy identity guesses.
+const parentCache = new Map();
+export async function canonicalAnimeTitle(item) {
+  if(item.source !== 'anilist' || animeKind(item) !== 'series') return item;
+  const key=identityKey(item);
+  if(!parentCache.has(key)){
+    if(parentCache.size>300) parentCache.clear();
+    const pending=(async()=>{
+      const queries=[...new Set([...seasonNames(item),item.title])].slice(0,2);
+      const found=(await Promise.all(queries.map(query=>tmdb('search/tv',{query,include_adult:'false'}).then(d=>(d.results||[]).map(r=>normalizeTmdb(r,'tv'))).catch(()=>[])))).flat();
+      const matches=[...new Map(found.filter(t=>sameAnime(item,t)).map(t=>[identityKey(t),t])).values()];
+      if(matches.length!==1) return item;
+      const parent=matches[0];
+      return {...parent,animeAliases:[...new Set([item.title,item.originalTitle,...(item.names||[])].filter(Boolean))]};
+    })();
+    parentCache.set(key,pending);
+    pending.then(t=>{if(t===item)parentCache.delete(key);},()=>parentCache.delete(key));
+  }
+  return parentCache.get(key);
+}
+export async function canonicalAnimeResults(items) {
+  const grouped=collapseAnime(items);
+  // Bound traffic: check only explicit season results that did not already match a parent.
+  let budget=4;
+  const resolved=await Promise.all(grouped.map(i=>i.source==='anilist'&&animeKind(i)==='series'&&budget-->0?canonicalAnimeTitle(i):i));
+  return collapseAnime(resolved);
 }
 
 export async function searchCatalog(q, opts = {}) {
@@ -367,7 +411,15 @@ const crewJobs = (crew = [], jobs) => {
 
 /** Title plus cast, key crew, studios, franchise and where to watch, in one request. */
 export async function getTitleFull(source, mediaType, id) {
-  if (source !== 'tmdb') return { title: await getTitle(source, mediaType, id), cast: [], crew: [], companies: [], providers: null, collection: null };
+  if (source !== 'tmdb') {
+    const original=await getTitle(source,mediaType,id);
+    const parent=await canonicalAnimeTitle(original);
+    if(parent.source==='tmdb') {
+      const full=await getTitleFull(parent.source,parent.mediaType,parent.sourceId);
+      return {...full,title:{...full.title,animeAliases:parent.animeAliases}};
+    }
+    return {title:original,cast:[],crew:[],companies:[],providers:null,collection:null};
+  }
   const r = await tmdb(`${mediaType}/${id}`, { append_to_response: 'credits,watch/providers' });
   const title = normalizeTmdb(r, mediaType);
   const credits = r.credits || {};
