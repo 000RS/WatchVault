@@ -1,5 +1,5 @@
 // R.S. service worker: opens instantly and offline, and shows new-episode notifications.
-const VERSION = 'wv-v4-qol1';
+const VERSION = 'wv-v7-render-hotfix';
 const SHELL = ['/', '/list', '/explore', '/stats', '/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -33,7 +33,10 @@ self.addEventListener('fetch', (e) => {
   }
   // Built files never change: cache first.
   if (url.origin === self.location.origin && url.pathname.startsWith('/_next/static/')) {
-    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((res) => (caches.open(VERSION).then((c) => c.put(req, res.clone())), res))));
+    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((res) => {
+      if (res.ok && !res.redirected) caches.open(VERSION).then((c) => c.put(req, res.clone())).catch(() => {});
+      return res;
+    })));
     return;
   }
   // Posters: cache as they're seen (capped), so the list looks right offline.

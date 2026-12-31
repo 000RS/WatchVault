@@ -293,11 +293,10 @@ export function EntryTile({ entry, members = [], selecting = false, selected = f
                 ? statusLabel(entry)
                 : `${statusLabel(entry)}, ${progressLabel(entry).toLowerCase()}`}
         </span>
-        <TrackFullShow title={t} entry={entry} onDone={()=>{}} />
-      {members.length>1 && <span className="tile-sub">{members.length} saved season records</span>}
+        {members.length>1 && <span className="tile-sub">{members.length} saved season records</span>}
         {entry.rating != null && <span className="tile-rating">{Number(entry.rating)}/10</span>}
       </div>
-      {open && <DetailSheet entry={entry} open={open} onClose={() => setOpen(false)} />}
+      {open && <DetailSheet entry={entry} members={members} open={open} onClose={() => setOpen(false)} />}
     </div>
   );
 }
